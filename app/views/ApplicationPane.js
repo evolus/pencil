@@ -172,16 +172,22 @@ ApplicationPane.prototype.invalidateUIForConfig = function () {
 
     this.toolBarSrollView.invalidate();
 };
-ApplicationPane.prototype.invalidateUIForControllerStatus = function () {
+ApplicationPane.prototype.updateDocumentTitle = function () {
     if (this.controller.doc) {
-        document.title = this.controller.getDocumentName() + " - Pencil";
-        this.pageListView.node().style.display = "inline-block";
-        this.pageListView.renderPages()
+        var prefix = (this.controller.modified && this.controller.documentPath) ? "*" : "";
+        document.title = prefix + this.controller.getDocumentName() + " - Pencil";
     } else {
-        this.pageListView.node().style.display = "none";
         document.title = "Pencil";
     }
-
+};
+ApplicationPane.prototype.invalidateUIForControllerStatus = function () {
+    this.updateDocumentTitle();
+    if (this.controller.doc) {
+        this.pageListView.node().style.display = "inline-block";
+        this.pageListView.renderPages();
+    } else {
+        this.pageListView.node().style.display = "none";
+    }
 };
 ApplicationPane.prototype.getCanvasContainer = function () {
     return this.contentBody;

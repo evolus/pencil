@@ -2,6 +2,16 @@ function Controller(canvasPool, applicationPane) {
     this.canvasPool = canvasPool;
     this.applicationPane = applicationPane;
     this.activePageLoading = false;
+    this._modified = false;
+    Object.defineProperty(this, "modified", {
+        get: function () {
+            return this._modified;
+        },
+        set: function (value) {
+            this._modified = value;
+            this.applicationPane.updateDocumentTitle();
+        }
+    });
     var thiz = this;
     this.canvasPool.canvasContentModifiedListener = function (canvas) {
         thiz.handleCanvasModified(canvas);
