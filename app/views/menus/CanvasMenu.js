@@ -157,10 +157,35 @@ CanvasMenu.prototype.setup = function () {
         }
     });
     UICommandManager.register({
+      key: "cutCommand2",
+        label: "Cut",
+        icon: "content_cut",
+        shortcut: "Shift+DELETE",
+        isValid: function () { return Pencil.activeCanvas && Pencil.activeCanvas.currentController; },
+        applyWhenClass: "CanvasScrollPane",
+        run: function (event) {
+            Pencil.activeCanvas.doCopy();
+            Pencil.activeCanvas.deleteSelected();
+        }
+    });
+    UICommandManager.register({
       key: "copyCommand",
         label: "Copy",
         icon: "content_copy",
         shortcut: "Ctrl+C",
+        isValid: function () {
+            return Pencil.activeCanvas && Pencil.activeCanvas.currentController;
+        },
+        applyWhenClass: "CanvasScrollPane",
+        run: function (event) {
+            Pencil.activeCanvas.doCopy();
+        }
+    });
+    UICommandManager.register({
+      key: "copyCommand2",
+        label: "Copy",
+        icon: "content_copy",
+        shortcut: "Ctrl+INSERT",
         isValid: function () {
             return Pencil.activeCanvas && Pencil.activeCanvas.currentController;
         },
@@ -189,6 +214,17 @@ CanvasMenu.prototype.setup = function () {
         applyWhenClass: "CanvasScrollPane",
         run: function () {
             Pencil.activeCanvas.doPaste("withAlternative");
+        }
+    });
+    UICommandManager.register({
+      key: "pasteCommand3",
+        label: "Paste",
+        icon: "content_paste",
+        shortcut: "Shift+INSERT",
+        isValid: function () { return Pencil.activeCanvas; /*FIXME: check for clipboard content*/ },
+        applyWhenClass: "CanvasScrollPane",
+        run: function () {
+            Pencil.activeCanvas.doPaste();
         }
     });
     UICommandManager.register({
