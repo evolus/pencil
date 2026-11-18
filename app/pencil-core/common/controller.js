@@ -1904,6 +1904,8 @@ window.addEventListener("beforeunload", function (event) {
         return;
     }
 
+    Config.set("view.startMaximized", remote.getCurrentWindow().isMaximized());
+
     if (remote.app.devEnable) return;
 
     if (Controller.ignoreNextClose) {

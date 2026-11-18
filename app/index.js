@@ -79,7 +79,10 @@ function createWindow() {
     app.devEnable = devEnable;
 
     //mainWindow.hide();
-    mainWindow.maximize();
+    var startMaximized = getAppConfig("view.startMaximized") ?? true;
+    if (startMaximized) {
+        mainWindow.maximize();
+    }
 
     if (devEnable) {
         //mainWindow.webContents.openDevTools();
