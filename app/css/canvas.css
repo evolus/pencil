@@ -187,3 +187,12 @@ window[p|hide-heavy='true'] *[pencil-canvas='true'] svg|*[p|filter] {
     border-radius: 0.3ex;
     white-space: nowrap;
 }
+
+.CanvasScrollPane.PanReady,
+.CanvasScrollPane.PanReady * {
+    cursor: grab !important;
+}
+.CanvasScrollPane.PanDown,
+.CanvasScrollPane.PanDown * {
+    cursor: grabbing !important;
+}

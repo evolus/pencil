@@ -225,7 +225,7 @@ ApplicationPane.prototype.createCanvas = function () {
     scrollPane.addEventListener("mouseup", function (e) {
         if (!scrollPane._mouseDownAt || (e.timeStamp - scrollPane._mouseDownAt) > 150) return;
         if (!Dom.findParentWithClass(e.target, "CanvasWrapper")) {
-            if (!canvas.isSelectingRange) canvas.selectNone();
+            if (!canvas.isSelectingRange && !canvas.isPanning && !canvas.spaceHeld) canvas.selectNone();
         }
     });
 
@@ -456,7 +456,7 @@ ApplicationPane.prototype._createUtilCanvas = function () {
     scrollPane.addEventListener("mouseup", function (e) {
         if (!scrollPane._mouseDownAt || (e.timeStamp - scrollPane._mouseDownAt) > 150) return;
         if (!Dom.findParentWithClass(e.target, "CanvasWrapper")) {
-            if (!canvas.isSelectingRange) canvas.selectNone();
+            if (!canvas.isSelectingRange && !canvas.isPanning && !canvas.spaceHeld) canvas.selectNone();
         }
     });
 
