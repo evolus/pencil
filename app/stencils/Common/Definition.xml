@@ -2478,4 +2478,157 @@
             <text id="text" />
         </p:Content>
     </Shape>
+
+    <Shape id="BlockArrow" displayName="Block Arrow" icon="Icons/block-arrow.svg">
+        <Properties>
+            <PropertyGroup>
+                <Property name="box" displayName="box" type="Dimension">120,60</Property>
+                <Property name="a" displayName="Arrow Head" type="Handle" p:minX="0" p:maxX="($direction.value == 'up' || $direction.value == 'down') ? $box.w / 2 : $box.w" p:minY="0" p:maxY="($direction.value == 'up' || $direction.value == 'down') ? $box.h : $box.h / 2">80,15</Property>
+                <Property name="direction" displayName="Direction" type="Enum" p:enumValues="['right|Right', 'left|Left', 'up|Up', 'down|Down']">right</Property>
+            </PropertyGroup>
+            <PropertyGroup name="Background">
+                <Property name="fillColor" displayName="Color" type="Color">
+                    <E>$$fillColor</E>
+                </Property>
+            </PropertyGroup>
+            <PropertyGroup name="Border">
+                <Property name="strokeColor" displayName="Color" type="Color">
+                    <E>$$strokeColor</E>
+                </Property>
+                <Property name="strokeStyle" displayName="Style" type="StrokeStyle">
+                    <E>$$strokeStyle</E>
+                </Property>
+            </PropertyGroup>
+            <PropertyGroup name="Text">
+                <Property name="textContent" displayName="Content" type="PlainText"></Property>
+                <Property name="textFont" displayName="Font" type="Font">
+                    <E>$$defaultTextFont</E>
+                </Property>
+                <Property name="textColor" displayName="Color" type="Color">
+                    <E>$$defaultTextColor</E>
+                </Property>
+                <Property name="textAlign" displayName="Alignment" type="Alignment">1,1</Property>
+            </PropertyGroup>
+        </Properties>
+        <Behaviors>
+            <For ref="path">
+                <Transform>[translate(($strokeStyle.w % 2) / 2, ($strokeStyle.w % 2) / 2)]</Transform>
+                <StrokeColor>$strokeColor</StrokeColor>
+                <StrokeStyle>$strokeStyle</StrokeStyle>
+                <Fill>$fillColor</Fill>
+                <D><![CDATA[
+                    var w = $box.w;
+                    var h = $box.h;
+                    var dir = $direction.value;
+                    var spec;
+                    if (dir == "left") {
+                        var x1 = Math.max(0, Math.min(w, $a.x));
+                        var y1 = Math.max(0, Math.min(h / 2, $a.y));
+                        var y2 = h - y1;
+                        spec = [M(0, h / 2), L(x1, 0), L(x1, y1), L(w, y1), L(w, y2), L(x1, y2), L(x1, h), z];
+                    } else if (dir == "up") {
+                        var x1 = Math.max(0, Math.min(w / 2, $a.x));
+                        var x2 = w - x1;
+                        var y1 = Math.max(0, Math.min(h, $a.y));
+                        spec = [M(w / 2, 0), L(w, y1), L(x2, y1), L(x2, h), L(x1, h), L(x1, y1), L(0, y1), z];
+                    } else if (dir == "down") {
+                        var x1 = Math.max(0, Math.min(w / 2, $a.x));
+                        var x2 = w - x1;
+                        var y1 = Math.max(0, Math.min(h, $a.y));
+                        spec = [M(x1, 0), L(x2, 0), L(x2, y1), L(w, y1), L(w / 2, h), L(0, y1), L(x1, y1), z];
+                    } else {
+                        var x1 = Math.max(0, Math.min(w, $a.x));
+                        var y1 = Math.max(0, Math.min(h / 2, $a.y));
+                        var y2 = h - y1;
+                        spec = [M(0, y1), L(x1, y1), L(x1, 0), L(w, h / 2), L(x1, h), L(x1, y2), L(0, y2), z];
+                    }
+                    spec;
+                ]]></D>
+            </For>
+            <For ref="text">
+                <Font>$textFont</Font>
+                <Fill>$textColor</Fill>
+                <Color>$textColor</Color>
+                <PlainTextContent>
+                    <Arg>$textContent</Arg>
+                    <Arg>new Bound(0, 0, $box.w, $box.h)</Arg>
+                    <Arg>$textAlign</Arg>
+                </PlainTextContent>
+            </For>
+        </Behaviors>
+        <p:Content xmlns:p="http://www.evolus.vn/Namespace/Pencil" xmlns="http://www.w3.org/2000/svg">
+            <path id="path" style="stroke-linejoin: round;" />
+            <text id="text" />
+        </p:Content>
+    </Shape>
+
+    <Shape id="DoubleArrow" displayName="Double Arrow" icon="Icons/double-arrow.svg">
+        <Properties>
+            <PropertyGroup>
+                <Property name="box" displayName="box" type="Dimension">140,60</Property>
+                <Property name="a" displayName="Arrow Head" type="Handle" p:minX="0" p:maxX="$box.w / 2" p:minY="0" p:maxY="$box.h / 2">35,15</Property>
+                <Property name="orientation" displayName="Orientation" type="Enum" p:enumValues="['horizontal|Horizontal', 'vertical|Vertical']">horizontal</Property>
+            </PropertyGroup>
+            <PropertyGroup name="Background">
+                <Property name="fillColor" displayName="Color" type="Color">
+                    <E>$$fillColor</E>
+                </Property>
+            </PropertyGroup>
+            <PropertyGroup name="Border">
+                <Property name="strokeColor" displayName="Color" type="Color">
+                    <E>$$strokeColor</E>
+                </Property>
+                <Property name="strokeStyle" displayName="Style" type="StrokeStyle">
+                    <E>$$strokeStyle</E>
+                </Property>
+            </PropertyGroup>
+            <PropertyGroup name="Text">
+                <Property name="textContent" displayName="Content" type="PlainText"></Property>
+                <Property name="textFont" displayName="Font" type="Font">
+                    <E>$$defaultTextFont</E>
+                </Property>
+                <Property name="textColor" displayName="Color" type="Color">
+                    <E>$$defaultTextColor</E>
+                </Property>
+                <Property name="textAlign" displayName="Alignment" type="Alignment">1,1</Property>
+            </PropertyGroup>
+        </Properties>
+        <Behaviors>
+            <For ref="path">
+                <Transform>[translate(($strokeStyle.w % 2) / 2, ($strokeStyle.w % 2) / 2)]</Transform>
+                <StrokeColor>$strokeColor</StrokeColor>
+                <StrokeStyle>$strokeStyle</StrokeStyle>
+                <Fill>$fillColor</Fill>
+                <D><![CDATA[
+                    var w = $box.w;
+                    var h = $box.h;
+                    var x1 = Math.max(0, Math.min(w / 2, $a.x));
+                    var y1 = Math.max(0, Math.min(h / 2, $a.y));
+                    var x2 = w - x1;
+                    var y2 = h - y1;
+                    var spec;
+                    if ($orientation.value == "vertical") {
+                        spec = [M(w / 2, 0), L(w, y1), L(x2, y1), L(x2, y2), L(w, y2), L(w / 2, h), L(0, y2), L(x1, y2), L(x1, y1), L(0, y1), z];
+                    } else {
+                        spec = [M(0, h / 2), L(x1, 0), L(x1, y1), L(x2, y1), L(x2, 0), L(w, h / 2), L(x2, h), L(x2, y2), L(x1, y2), L(x1, h), z];
+                    }
+                    spec;
+                ]]></D>
+            </For>
+            <For ref="text">
+                <Font>$textFont</Font>
+                <Fill>$textColor</Fill>
+                <Color>$textColor</Color>
+                <PlainTextContent>
+                    <Arg>$textContent</Arg>
+                    <Arg>new Bound(0, 0, $box.w, $box.h)</Arg>
+                    <Arg>$textAlign</Arg>
+                </PlainTextContent>
+            </For>
+        </Behaviors>
+        <p:Content xmlns:p="http://www.evolus.vn/Namespace/Pencil" xmlns="http://www.w3.org/2000/svg">
+            <path id="path" style="stroke-linejoin: round;" />
+            <text id="text" />
+        </p:Content>
+    </Shape>
 </Shapes>
