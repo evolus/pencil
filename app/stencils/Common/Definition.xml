@@ -1245,6 +1245,8 @@
             <PropertyGroup name="Common">
                 <Property displayName="Start" name="startPin" p:connectTo="*" type="Handle">0,0</Property>
                 <Property displayName="End" name="endPin" p:connectTo="*" type="Handle">100,70</Property>
+                <Property displayName="Control 1" name="c1" type="Handle" p:disabled="$mode.value != 'curvy' || ($startPin.meta &amp;&amp; $startPin.meta.viax &amp;&amp; $startPin.meta.viay) || ($endPin.meta &amp;&amp; $endPin.meta.viax &amp;&amp; $endPin.meta.viay)">30,0</Property>
+                <Property displayName="Control 2" name="c2" type="Handle" p:disabled="$mode.value != 'curvy' || ($startPin.meta &amp;&amp; $startPin.meta.viax &amp;&amp; $startPin.meta.viay) || ($endPin.meta &amp;&amp; $endPin.meta.viax &amp;&amp; $endPin.meta.viay)">70,70</Property>
                 <Property displayName="Start Arrow" name="withStartArrow" type="Bool">true</Property>
                 <Property displayName="End Arrow" name="withEndArrow" type="Bool">true</Property>
                 <Property name="mode" displayName="Mode" type="Enum" p:enumValues="['straight|Straight', 'multi-straight|Multiple straight segments', 'curvy|Curvy']">curvy</Property>
@@ -1365,6 +1367,49 @@
                                 $withEndArrow.value,
                                 true,
                                 $detached.value ? 5 : 0)
+                    } else if ($mode.value == "curvy" && !($startPin.meta && $startPin.meta.viax && $startPin.meta.viay) && !($endPin.meta && $endPin.meta.viax && $endPin.meta.viay)) {
+                        var p0 = {x: $startPin.x, y: $startPin.y};
+                        var p1 = {x: $c1.x, y: $c1.y};
+                        var p2 = {x: $c2.x, y: $c2.y};
+                        var p3 = {x: $endPin.x, y: $endPin.y};
+
+                        if (p0.x == p3.x && p0.y == p3.y && p1.x == p0.x && p1.y == p0.y && p2.x == p3.x && p2.y == p3.y) {
+                            result = [];
+                        } else {
+                            var tStart = (p1.x != p0.x || p1.y != p0.y) ? p1 : ((p2.x != p0.x || p2.y != p0.y) ? p2 : p3);
+                            var tEnd = (p2.x != p3.x || p2.y != p3.y) ? p2 : ((p1.x != p3.x || p1.y != p3.y) ? p1 : p0);
+
+                            if ($detached.value) {
+                                var detachedDelta = Math.min(5, 2 * viaLength / 3);
+                                var ls = Math.sqrt((tStart.x - p0.x) * (tStart.x - p0.x) + (tStart.y - p0.y) * (tStart.y - p0.y));
+                                if (ls > detachedDelta) {
+                                    var fs = detachedDelta / ls;
+                                    p0 = {x: p0.x + fs * (tStart.x - p0.x), y: p0.y + fs * (tStart.y - p0.y)};
+                                }
+                                var le = Math.sqrt((tEnd.x - p3.x) * (tEnd.x - p3.x) + (tEnd.y - p3.y) * (tEnd.y - p3.y));
+                                if (le > detachedDelta) {
+                                    var fe = detachedDelta / le;
+                                    p3 = {x: p3.x + fe * (tEnd.x - p3.x), y: p3.y + fe * (tEnd.y - p3.y)};
+                                }
+                            }
+
+                            var spec = [M(p0.x, p0.y), C(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y)];
+                            var angle = Math.PI / 4;
+                            var wing = Math.max($strokeStyle.w * 4, 6);
+
+                            if ($withStartArrow.value && (tStart.x != p0.x || tStart.y != p0.y)) {
+                                var sa1 = geo_getRotatedPoint(tStart, p0, wing, angle);
+                                var sa2 = geo_getRotatedPoint(tStart, p0, wing, 0 - angle);
+                                spec.unshift(M(sa1.x, sa1.y), L(p0.x, p0.y), L(sa2.x, sa2.y));
+                            }
+                            if ($withEndArrow.value && (!$endPin.meta || !$endPin.meta.connectedOutletId || $endPin.meta.connectedOutletId.indexOf("SegmentInput") < 0) && (tEnd.x != p3.x || tEnd.y != p3.y)) {
+                                var ea1 = geo_getRotatedPoint(tEnd, p3, wing, angle);
+                                var ea2 = geo_getRotatedPoint(tEnd, p3, wing, 0 - angle);
+                                spec.push(M(ea1.x, ea1.y), L(p3.x, p3.y), L(ea2.x, ea2.y));
+                            }
+
+                            result = spec;
+                        }
                     } else {
                         result = arrowTo([{x: $startPin.x, y: $startPin.y}, startVia], $endPin,
                                 $strokeStyle.w,
@@ -1402,6 +1447,22 @@
             </For>
         </Behaviors>
         <Actions>
+            <Action id="resetCurveControls" displayName="Reset Curve Control Points">
+                <Impl>
+                    <![CDATA[
+                        var startPin = this.getProperty("startPin");
+                        var endPin = this.getProperty("endPin");
+                        this.setProperty("c1", new Handle(
+                            Math.round(startPin.x + (endPin.x - startPin.x) / 3),
+                            Math.round(startPin.y + (endPin.y - startPin.y) / 3)
+                        ));
+                        this.setProperty("c2", new Handle(
+                            Math.round(startPin.x + 2 * (endPin.x - startPin.x) / 3),
+                            Math.round(startPin.y + 2 * (endPin.y - startPin.y) / 3)
+                        ));
+                    ]]>
+                </Impl>
+            </Action>
             <Action id="getConnectorOutlets">
                 <Impl>
                     <![CDATA[
