@@ -203,6 +203,7 @@ function ColorSelector() {
 
     this.bind("click", this.pickColor, this.pickerButton);
     this.bind("click", this.addToPalette, this.addToPaletteButton);
+    this.bind("click", this.clearColor, this.clearColorButton);
 }
 __extend(BaseTemplatedWidget, ColorSelector);
 
@@ -334,7 +335,7 @@ ColorSelector.prototype.setColor = function (color) {
 ColorSelector.prototype.setGridSelectorColor = function () {
     if (!this._initialized) this.initializeGridSelector();
 
-    var uppercaseVal = this.color.toRGBString().toUpperCase();
+    var uppercaseVal = this.color.a == 0 ? null : this.color.toRGBString().toUpperCase();
 
     var thiz = this;
     Dom.doOnAllChildRecursively(this.gridSelectorContainer, function (n) {
@@ -375,6 +376,17 @@ ColorSelector.prototype.addToPalette = function () {
     if (!Pencil.controller || !Pencil.controller.doc) return;
     Pencil.controller.addColorIntoDocumentPalette(this.getColor());
     this.loadDocumentColors();
+};
+ColorSelector.prototype.setAllowClear = function (allow) {
+    this.clearColorButton.style.display = allow ? "" : "none";
+};
+ColorSelector.prototype.clearColor = function () {
+    this.color = Color.fromString("#FFFFFF00");
+    this.selectedCell = null;
+    this.clearSelectedColor(this.recentlyUsedColor);
+    this.invalidateUI(this.clearColorButton);
+    this._emitChangeEvent();
+    this._emitCloseEvent();
 };
 ColorSelector.prototype.loadDocumentColors = function () {
     Dom.toggleClass(this.documentPalettePane, "NoDocument", Pencil.controller && Pencil.controller.doc ? false : true);
@@ -480,7 +492,7 @@ ColorSelector.prototype.selectColorCell = function (cell, selectFromRecentlyUsed
         this.color =  Color.fromString(cell.getAttribute("color"));
         this.onValueChanged();
     } else {
-        var a = this.color.a;
+        var a = this.color.a > 0 ? this.color.a : 1;
         this.color =  Color.fromString(cell.getAttribute("color"));
         this.color.a = a;
 
@@ -630,7 +642,7 @@ ColorSelector.prototype.onColorPicked = function (color) {
     BaseWidget.closableProcessingDisabled = false;
     BaseWidget.unregisterClosable(ColorSelector._pickerClosable);
 
-    var a = this.color.a;
+    var a = this.color.a > 0 ? this.color.a : 1;
     this.color = Color.fromString(color);
     this.color.a = a;
     this.onValueChanged(this.pickerButton);
