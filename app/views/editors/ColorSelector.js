@@ -554,11 +554,11 @@ ColorSelector.installGlobalListeners = function () {
         event.preventDefault();
         if (event.stopImmediatePropagation) event.stopImmediatePropagation();
 
-        var electron = require("electron");
+        var picker = ColorSelector.currentPickerInstance;
 
         var displays = remote.screen.getAllDisplays();
         if (!displays || displays.length <= 0) {
-            ColorSelector.currentPickerInstance.onColorPickingCanceled();
+            picker.onColorPickingCanceled();
             return;
         }
 
@@ -575,27 +575,34 @@ ColorSelector.installGlobalListeners = function () {
         var x = event.screenX;
         var y = event.screenY;
 
-        new Capturer().captureFullScreenData(
-            {
-                x: 0,
-                y: 0,
-                width: maxWidth,
-                height: maxHeight,
-                processor: function (canvas, context) {
-                    var pixelData = context.getImageData(x, y, 1, 1).data;
-                    return "#" + Color.Dec2Hex(pixelData[0]) + Color.Dec2Hex(pixelData[1]) + Color.Dec2Hex(pixelData[2]);
-                }
-            },
-            function (color, error) {
-                if (!color) {
-                    console.log("Error:", error);
-                    ColorSelector.currentPickerInstance.onColorPickingCanceled();
-                    return;
-                }
+        try {
+            new Capturer().captureFullScreenData(
+                {
+                    x: 0,
+                    y: 0,
+                    width: maxWidth,
+                    height: maxHeight,
+                    processor: function (canvas, context) {
+                        var px = Math.max(0, Math.min(canvas.width - 1, Math.round(x)));
+                        var py = Math.max(0, Math.min(canvas.height - 1, Math.round(y)));
+                        var pixelData = context.getImageData(px, py, 1, 1).data;
+                        return "#" + Color.Dec2Hex(pixelData[0]) + Color.Dec2Hex(pixelData[1]) + Color.Dec2Hex(pixelData[2]);
+                    }
+                },
+                function (color, error) {
+                    if (!color) {
+                        console.log("Error:", error);
+                        picker.onColorPickingCanceled();
+                        return;
+                    }
 
-                ColorSelector.currentPickerInstance.onColorPicked(color);
-                ColorSelector.currentPickerInstance = null;
-            });
+                    picker.onColorPicked(color);
+                    ColorSelector.currentPickerInstance = null;
+                });
+        } catch (e) {
+            console.log("Error:", e);
+            picker.onColorPickingCanceled();
+        }
     }, true);
 
     document.body.addEventListener("focus", function (event) {
@@ -656,7 +663,6 @@ ColorSelector._pickerClosable = {
 };
 
 ColorSelector.CONFIG_EXTERNAL_COLOR_PICKER_PATH = Config.define("color.external_picker_path", "");
-ColorSelector.eyeDropper = new EyeDropper();
 ColorSelector.prototype.pickColor = function (event) {
     var thiz = this;
     // document.body.setAttribute("color-picker-active", true);
