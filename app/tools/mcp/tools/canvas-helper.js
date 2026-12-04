@@ -194,6 +194,47 @@ function readPageLink(node) {
 }
 
 /*
+ * The first non-empty PlainText or RichText property in definition order. Matching
+ * property names (text*, label*) also caught style properties such as textColor, so an
+ * unlabeled connector reported its color as its text. A shape whose collection is not
+ * installed has no definition and no text from its properties.
+ */
+function firstTextPropertyValue(defId, properties) {
+    var def = CollectionManager.shapeDefinition.locateDefinition(defId);
+    if (!def) return "";
+    for (var g = 0; g < def.propertyGroups.length; g++) {
+        var props = def.propertyGroups[g].properties;
+        for (var p = 0; p < props.length; p++) {
+            var value = properties[props[p].name];
+            if ((props[p].type === PlainText || props[p].type === RichText) && value && value.trim().length > 0) {
+                return value;
+            }
+        }
+    }
+    return "";
+}
+
+/*
+ * A handle attached to a shape outlet carries p:connectedShapeId and p:connectedOutletId
+ * on its p:property node, written by Shape.storePropertyToNode from the Handle meta.
+ * Shapes without attached handles get no 'attachments' field.
+ */
+function readHandleAttachments(propertyNodes) {
+    var attachments = null;
+    for (var i = 0; i < propertyNodes.length; i++) {
+        var pNode = propertyNodes[i];
+        var shapeId = pNode.getAttributeNS(PencilNamespaces.p, "connectedShapeId");
+        if (!shapeId) continue;
+        attachments = attachments || {};
+        attachments[pNode.getAttribute("name")] = {
+            shapeId: shapeId,
+            outlet: pNode.getAttributeNS(PencilNamespaces.p, "connectedOutletId")
+        };
+    }
+    return attachments ? { attachments: attachments } : null;
+}
+
+/*
  * Traverses an SVG DOM hierarchy (typically canvas.drawingLayer) to extract shape
  * records with absolute coordinates, dimensions, and metadata properties. Handles
  * cumulative parent transform propagation across nested <g p:type="Group"> containers.
@@ -245,19 +286,12 @@ function extractShapesFromDom(containerNode, originX, originY, results) {
 
             var textVal = properties.label || properties.text || properties.text0 || properties.caption || properties.title || properties.plainText || properties.htmlContent || "";
             if (!textVal) {
-                for (var pk in properties) {
-                    if (properties.hasOwnProperty(pk) && (pk.startsWith("text") || pk.startsWith("label") || pk === "title" || pk === "caption")) {
-                        if (typeof properties[pk] === "string" && properties[pk].trim().length > 0) {
-                            textVal = properties[pk];
-                            break;
-                        }
-                    }
-                }
+                textVal = firstTextPropertyValue(shapeDef, properties);
             }
             if (!textVal && typeof node.getElementsByTagName === "function") {
                 var textNodes = node.getElementsByTagName("text");
                 if (textNodes && textNodes.length > 0) {
-                    textVal = textNodes[0].textContent || textNodes[0].text || "";
+                    textVal = (textNodes[0].textContent || textNodes[0].text || "").trim();
                 }
             }
 
@@ -279,7 +313,7 @@ function extractShapesFromDom(containerNode, originX, originY, results) {
                 h: dim.h,
                 text: textVal,
                 properties: properties
-            }, readPageLink(node)));
+            }, readPageLink(node), readHandleAttachments(metaNodes)));
         } else if (pType === "Group" || pType === "group") {
             var groupId = (typeof node.getAttribute === "function" ? node.getAttribute("id") : null) || ("group-" + (results.length + 1));
             results.push(Object.assign({
@@ -530,6 +564,7 @@ module.exports = {
     findElementById: findElementById,
     resolveTargetPageAndCanvas: resolveTargetPageAndCanvas,
     readPageLink: readPageLink,
+    readHandleAttachments: readHandleAttachments,
     extractShapesFromDom: extractShapesFromDom,
     extractPageShapes: extractPageShapes,
     resolveTargetsForShapeIds: resolveTargetsForShapeIds,

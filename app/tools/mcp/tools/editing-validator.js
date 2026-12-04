@@ -7,6 +7,7 @@
 var fs = require("fs");
 var path = require("path");
 var styleResolver = require("./style-resolver");
+var connectorHelper = require("./connector-helper.js");
 
 var SUPPORTED_IMAGE_EXTENSIONS = [".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp"];
 
@@ -434,6 +435,20 @@ function validatePropertyValueFormat(pdef, propKey, propVal) {
             break;
 
         case "Handle":
+            /*
+             * Element and update properties route attachment objects to
+             * connectorHelper.validateAttachmentValue before reaching this check, so an
+             * object here comes from a style, defaults or collection settings, where a
+             * per-instance attachment has no meaning.
+             */
+            if (connectorHelper.isAttachmentValue(propVal)) {
+                return "Attachment objects are accepted only in an element's or update's own properties, not in styles, defaults or collection settings.";
+            }
+            if (!/^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/.test(strVal)) {
+                return "Invalid Handle format '" + strVal + "'. Expected '[x],[y]' (e.g. '8,0'), or on a connectable handle an attachment object { attachTo, outlet? }.";
+            }
+            break;
+
         case "Point":
             if (!/^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/.test(strVal)) {
                 return "Invalid " + typeName + " coordinate format '" + strVal + "'. Expected '[x],[y]' (e.g. '8,0').";
@@ -832,6 +847,14 @@ function validateAndNormalizeInsertElements(elements, appPane, options) {
                                 warnings.push(currentPath + identifier + ": property '" + propName + "' is not declared in stencil schema for '" + child.type + "'.");
                             } else {
                                 seenUndeclaredProps[undeclaredKey]++;
+                            }
+                        } else if (connectorHelper.isAttachmentValue(propVal)) {
+                            var attachErr = connectorHelper.validateAttachmentValue(pdef, propVal);
+                            if (!attachErr && child.id && propVal.attachTo === child.id) {
+                                attachErr = "a shape cannot attach a handle to itself.";
+                            }
+                            if (attachErr) {
+                                errors.push(currentPath + identifier + ": property '" + propName + "' attachment error - " + attachErr);
                             }
                         } else if (pdef.type) {
                             var valErr = validatePropertyValueFormat(pdef, propName, propVal);

@@ -386,7 +386,7 @@ GetPageContentTool.prototype._extractElementsFromDom = function (containerNode) 
                     h: dim.h
                 },
                 properties: properties
-            }, canvasHelper.readPageLink(node)));
+            }, canvasHelper.readPageLink(node), canvasHelper.readHandleAttachments(metaNodes)));
         } else if (pType === "Group" || pType === "group") {
             var groupId = node.getAttribute("id") || ("group-" + (elements.length + 1));
             var groupTransform = node.getAttribute("transform") || "";
