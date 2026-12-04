@@ -418,12 +418,16 @@ Capturer.prototype.captureFullScreenData = function (options, callback) {
                     return canvas.toDataURL("image/png");
                 };
 
-                callback(processor(canvas, ctx));
-
-                video.remove();
                 try {
-                    stream.getTracks()[0].stop();
-                } catch (e) {}
+                    callback(processor(canvas, ctx));
+                } catch (e) {
+                    onCaptureError(e);
+                } finally {
+                    video.remove();
+                    try {
+                        stream.getTracks().forEach(function (track) { track.stop(); });
+                    } catch (e) {}
+                }
 
             }, 10);
         }
@@ -437,34 +441,34 @@ Capturer.prototype.captureFullScreenData = function (options, callback) {
         callback(null, e);
     }
 
-    desktopCapturer.getSources({types: ["screen"]}, function (e, sources) {
-        if (e) {
-            callback(null, e);
+    desktopCapturer.getSources({types: ["screen"]}).then(function (sources) {
+        if (!sources || sources.length === 0) {
+            callback(null, "No screen found");
             return;
         }
+        var source = null;
         for (var i = 0; i < sources.length; i ++) {
-            if (sources[i].name === "Entire screen") {
-                navigator.webkitGetUserMedia({
-                    audio: false,
-                    video: {
-                        cursor: "never",
-                        mandatory: {
-                            chromeMediaSource: "desktop",
-                            chromeMediaSourceId: sources[i].id,
-                            maxWidth: maxWidth || options.width,
-                            minWidth: maxWidth || options.width,
-                            maxHeight: maxHeight || options.height,
-                            minHeight: maxHeight || options.height
-                        }
-                    }
-                }, onStreamReceived, onCaptureError);
-
-                return;
+            if (sources[i].name && sources[i].name.toLowerCase() === "entire screen") {
+                source = sources[i];
+                break;
             }
         }
+        if (!source) source = sources[0];
 
-        callback(null, "No screen found");
-    });
+        navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: {
+                mandatory: {
+                    chromeMediaSource: "desktop",
+                    chromeMediaSourceId: source.id,
+                    maxWidth: maxWidth || options.width,
+                    minWidth: maxWidth || options.width,
+                    maxHeight: maxHeight || options.height,
+                    minHeight: maxHeight || options.height
+                }
+            }
+        }).then(onStreamReceived).catch(onCaptureError);
+    }).catch(onCaptureError);
 };
 
 // Config.CAPTURE_MATE_EXEC_PATH = Config.define("capture.mate_screenshot.exec_path", "/usr/bin/mate-screenshot");

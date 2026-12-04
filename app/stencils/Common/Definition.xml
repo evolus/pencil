@@ -1005,7 +1005,7 @@
                     ]]>
                 </Impl>
             </Action>
-            <Action id="selectExternalFile" displayName="Load Linked Image...">
+            <Action id="selectExternalFileEmbedded" displayName="Load Image...">
                 <Impl>
                     <![CDATA[
                         var thiz = this;
@@ -1017,21 +1017,6 @@
                                 thiz.setProperty("fillColor", Color.fromString("#ffffff00"));
                             }
                         });
-                    ]]>
-                </Impl>
-            </Action>
-            <Action id="selectExternalFileEmbedded" displayName="Load Embedded Image...">
-                <Impl>
-                    <![CDATA[
-                        var thiz = this;
-                        ImageData.prompt(function(data) {
-                            if (!data) return;
-                            thiz.setProperty("imageData", data);
-                            thiz.setProperty("box", new Dimension(data.w, data.h));
-                            if (data.data.match(/\.png$/)) {
-                                thiz.setProperty("fillColor", Color.fromString("#ffffff00"));
-                            }
-                        }, "embedded");
                     ]]>
                 </Impl>
             </Action>
@@ -1108,7 +1093,7 @@
                     ]]>
                 </Impl>
             </Action>
-            <Action id="selectExternalFile" displayName="Load Linked Image...">
+            <Action id="selectExternalFileEmbedded" displayName="Load Image...">
                 <Impl>
                     <![CDATA[
                         var thiz = this;
@@ -1260,6 +1245,8 @@
             <PropertyGroup name="Common">
                 <Property displayName="Start" name="startPin" p:connectTo="*" type="Handle">0,0</Property>
                 <Property displayName="End" name="endPin" p:connectTo="*" type="Handle">100,70</Property>
+                <Property displayName="Control 1" name="c1" type="Handle" p:disabled="$mode.value != 'curvy' || ($startPin.meta &amp;&amp; $startPin.meta.viax &amp;&amp; $startPin.meta.viay) || ($endPin.meta &amp;&amp; $endPin.meta.viax &amp;&amp; $endPin.meta.viay)">30,0</Property>
+                <Property displayName="Control 2" name="c2" type="Handle" p:disabled="$mode.value != 'curvy' || ($startPin.meta &amp;&amp; $startPin.meta.viax &amp;&amp; $startPin.meta.viay) || ($endPin.meta &amp;&amp; $endPin.meta.viax &amp;&amp; $endPin.meta.viay)">70,70</Property>
                 <Property displayName="Start Arrow" name="withStartArrow" type="Bool">true</Property>
                 <Property displayName="End Arrow" name="withEndArrow" type="Bool">true</Property>
                 <Property name="mode" displayName="Mode" type="Enum" p:enumValues="['straight|Straight', 'multi-straight|Multiple straight segments', 'curvy|Curvy']">curvy</Property>
@@ -1380,6 +1367,49 @@
                                 $withEndArrow.value,
                                 true,
                                 $detached.value ? 5 : 0)
+                    } else if ($mode.value == "curvy" && !($startPin.meta && $startPin.meta.viax && $startPin.meta.viay) && !($endPin.meta && $endPin.meta.viax && $endPin.meta.viay)) {
+                        var p0 = {x: $startPin.x, y: $startPin.y};
+                        var p1 = {x: $c1.x, y: $c1.y};
+                        var p2 = {x: $c2.x, y: $c2.y};
+                        var p3 = {x: $endPin.x, y: $endPin.y};
+
+                        if (p0.x == p3.x && p0.y == p3.y && p1.x == p0.x && p1.y == p0.y && p2.x == p3.x && p2.y == p3.y) {
+                            result = [];
+                        } else {
+                            var tStart = (p1.x != p0.x || p1.y != p0.y) ? p1 : ((p2.x != p0.x || p2.y != p0.y) ? p2 : p3);
+                            var tEnd = (p2.x != p3.x || p2.y != p3.y) ? p2 : ((p1.x != p3.x || p1.y != p3.y) ? p1 : p0);
+
+                            if ($detached.value) {
+                                var detachedDelta = Math.min(5, 2 * viaLength / 3);
+                                var ls = Math.sqrt((tStart.x - p0.x) * (tStart.x - p0.x) + (tStart.y - p0.y) * (tStart.y - p0.y));
+                                if (ls > detachedDelta) {
+                                    var fs = detachedDelta / ls;
+                                    p0 = {x: p0.x + fs * (tStart.x - p0.x), y: p0.y + fs * (tStart.y - p0.y)};
+                                }
+                                var le = Math.sqrt((tEnd.x - p3.x) * (tEnd.x - p3.x) + (tEnd.y - p3.y) * (tEnd.y - p3.y));
+                                if (le > detachedDelta) {
+                                    var fe = detachedDelta / le;
+                                    p3 = {x: p3.x + fe * (tEnd.x - p3.x), y: p3.y + fe * (tEnd.y - p3.y)};
+                                }
+                            }
+
+                            var spec = [M(p0.x, p0.y), C(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y)];
+                            var angle = Math.PI / 4;
+                            var wing = Math.max($strokeStyle.w * 4, 6);
+
+                            if ($withStartArrow.value && (tStart.x != p0.x || tStart.y != p0.y)) {
+                                var sa1 = geo_getRotatedPoint(tStart, p0, wing, angle);
+                                var sa2 = geo_getRotatedPoint(tStart, p0, wing, 0 - angle);
+                                spec.unshift(M(sa1.x, sa1.y), L(p0.x, p0.y), L(sa2.x, sa2.y));
+                            }
+                            if ($withEndArrow.value && (!$endPin.meta || !$endPin.meta.connectedOutletId || $endPin.meta.connectedOutletId.indexOf("SegmentInput") < 0) && (tEnd.x != p3.x || tEnd.y != p3.y)) {
+                                var ea1 = geo_getRotatedPoint(tEnd, p3, wing, angle);
+                                var ea2 = geo_getRotatedPoint(tEnd, p3, wing, 0 - angle);
+                                spec.push(M(ea1.x, ea1.y), L(p3.x, p3.y), L(ea2.x, ea2.y));
+                            }
+
+                            result = spec;
+                        }
                     } else {
                         result = arrowTo([{x: $startPin.x, y: $startPin.y}, startVia], $endPin,
                                 $strokeStyle.w,
@@ -1417,6 +1447,22 @@
             </For>
         </Behaviors>
         <Actions>
+            <Action id="resetCurveControls" displayName="Reset Curve Control Points">
+                <Impl>
+                    <![CDATA[
+                        var startPin = this.getProperty("startPin");
+                        var endPin = this.getProperty("endPin");
+                        this.setProperty("c1", new Handle(
+                            Math.round(startPin.x + (endPin.x - startPin.x) / 3),
+                            Math.round(startPin.y + (endPin.y - startPin.y) / 3)
+                        ));
+                        this.setProperty("c2", new Handle(
+                            Math.round(startPin.x + 2 * (endPin.x - startPin.x) / 3),
+                            Math.round(startPin.y + 2 * (endPin.y - startPin.y) / 3)
+                        ));
+                    ]]>
+                </Impl>
+            </Action>
             <Action id="getConnectorOutlets">
                 <Impl>
                     <![CDATA[
@@ -2429,6 +2475,159 @@
             <path id="rpath" stroke="none" />
             <path id="cpath" stroke="none" />
             <path id="stroke" fill="none" style="stroke-linejoin:  round;" />
+            <text id="text" />
+        </p:Content>
+    </Shape>
+
+    <Shape id="BlockArrow" displayName="Block Arrow" icon="Icons/block-arrow.svg">
+        <Properties>
+            <PropertyGroup>
+                <Property name="box" displayName="box" type="Dimension">120,60</Property>
+                <Property name="a" displayName="Arrow Head" type="Handle" p:minX="0" p:maxX="($direction.value == 'up' || $direction.value == 'down') ? $box.w / 2 : $box.w" p:minY="0" p:maxY="($direction.value == 'up' || $direction.value == 'down') ? $box.h : $box.h / 2">80,15</Property>
+                <Property name="direction" displayName="Direction" type="Enum" p:enumValues="['right|Right', 'left|Left', 'up|Up', 'down|Down']">right</Property>
+            </PropertyGroup>
+            <PropertyGroup name="Background">
+                <Property name="fillColor" displayName="Color" type="Color">
+                    <E>$$fillColor</E>
+                </Property>
+            </PropertyGroup>
+            <PropertyGroup name="Border">
+                <Property name="strokeColor" displayName="Color" type="Color">
+                    <E>$$strokeColor</E>
+                </Property>
+                <Property name="strokeStyle" displayName="Style" type="StrokeStyle">
+                    <E>$$strokeStyle</E>
+                </Property>
+            </PropertyGroup>
+            <PropertyGroup name="Text">
+                <Property name="textContent" displayName="Content" type="PlainText"></Property>
+                <Property name="textFont" displayName="Font" type="Font">
+                    <E>$$defaultTextFont</E>
+                </Property>
+                <Property name="textColor" displayName="Color" type="Color">
+                    <E>$$defaultTextColor</E>
+                </Property>
+                <Property name="textAlign" displayName="Alignment" type="Alignment">1,1</Property>
+            </PropertyGroup>
+        </Properties>
+        <Behaviors>
+            <For ref="path">
+                <Transform>[translate(($strokeStyle.w % 2) / 2, ($strokeStyle.w % 2) / 2)]</Transform>
+                <StrokeColor>$strokeColor</StrokeColor>
+                <StrokeStyle>$strokeStyle</StrokeStyle>
+                <Fill>$fillColor</Fill>
+                <D><![CDATA[
+                    var w = $box.w;
+                    var h = $box.h;
+                    var dir = $direction.value;
+                    var spec;
+                    if (dir == "left") {
+                        var x1 = Math.max(0, Math.min(w, $a.x));
+                        var y1 = Math.max(0, Math.min(h / 2, $a.y));
+                        var y2 = h - y1;
+                        spec = [M(0, h / 2), L(x1, 0), L(x1, y1), L(w, y1), L(w, y2), L(x1, y2), L(x1, h), z];
+                    } else if (dir == "up") {
+                        var x1 = Math.max(0, Math.min(w / 2, $a.x));
+                        var x2 = w - x1;
+                        var y1 = Math.max(0, Math.min(h, $a.y));
+                        spec = [M(w / 2, 0), L(w, y1), L(x2, y1), L(x2, h), L(x1, h), L(x1, y1), L(0, y1), z];
+                    } else if (dir == "down") {
+                        var x1 = Math.max(0, Math.min(w / 2, $a.x));
+                        var x2 = w - x1;
+                        var y1 = Math.max(0, Math.min(h, $a.y));
+                        spec = [M(x1, 0), L(x2, 0), L(x2, y1), L(w, y1), L(w / 2, h), L(0, y1), L(x1, y1), z];
+                    } else {
+                        var x1 = Math.max(0, Math.min(w, $a.x));
+                        var y1 = Math.max(0, Math.min(h / 2, $a.y));
+                        var y2 = h - y1;
+                        spec = [M(0, y1), L(x1, y1), L(x1, 0), L(w, h / 2), L(x1, h), L(x1, y2), L(0, y2), z];
+                    }
+                    spec;
+                ]]></D>
+            </For>
+            <For ref="text">
+                <Font>$textFont</Font>
+                <Fill>$textColor</Fill>
+                <Color>$textColor</Color>
+                <PlainTextContent>
+                    <Arg>$textContent</Arg>
+                    <Arg>new Bound(0, 0, $box.w, $box.h)</Arg>
+                    <Arg>$textAlign</Arg>
+                </PlainTextContent>
+            </For>
+        </Behaviors>
+        <p:Content xmlns:p="http://www.evolus.vn/Namespace/Pencil" xmlns="http://www.w3.org/2000/svg">
+            <path id="path" style="stroke-linejoin: round;" />
+            <text id="text" />
+        </p:Content>
+    </Shape>
+
+    <Shape id="DoubleArrow" displayName="Double Arrow" icon="Icons/double-arrow.svg">
+        <Properties>
+            <PropertyGroup>
+                <Property name="box" displayName="box" type="Dimension">140,60</Property>
+                <Property name="a" displayName="Arrow Head" type="Handle" p:minX="0" p:maxX="$box.w / 2" p:minY="0" p:maxY="$box.h / 2">35,15</Property>
+                <Property name="orientation" displayName="Orientation" type="Enum" p:enumValues="['horizontal|Horizontal', 'vertical|Vertical']">horizontal</Property>
+            </PropertyGroup>
+            <PropertyGroup name="Background">
+                <Property name="fillColor" displayName="Color" type="Color">
+                    <E>$$fillColor</E>
+                </Property>
+            </PropertyGroup>
+            <PropertyGroup name="Border">
+                <Property name="strokeColor" displayName="Color" type="Color">
+                    <E>$$strokeColor</E>
+                </Property>
+                <Property name="strokeStyle" displayName="Style" type="StrokeStyle">
+                    <E>$$strokeStyle</E>
+                </Property>
+            </PropertyGroup>
+            <PropertyGroup name="Text">
+                <Property name="textContent" displayName="Content" type="PlainText"></Property>
+                <Property name="textFont" displayName="Font" type="Font">
+                    <E>$$defaultTextFont</E>
+                </Property>
+                <Property name="textColor" displayName="Color" type="Color">
+                    <E>$$defaultTextColor</E>
+                </Property>
+                <Property name="textAlign" displayName="Alignment" type="Alignment">1,1</Property>
+            </PropertyGroup>
+        </Properties>
+        <Behaviors>
+            <For ref="path">
+                <Transform>[translate(($strokeStyle.w % 2) / 2, ($strokeStyle.w % 2) / 2)]</Transform>
+                <StrokeColor>$strokeColor</StrokeColor>
+                <StrokeStyle>$strokeStyle</StrokeStyle>
+                <Fill>$fillColor</Fill>
+                <D><![CDATA[
+                    var w = $box.w;
+                    var h = $box.h;
+                    var x1 = Math.max(0, Math.min(w / 2, $a.x));
+                    var y1 = Math.max(0, Math.min(h / 2, $a.y));
+                    var x2 = w - x1;
+                    var y2 = h - y1;
+                    var spec;
+                    if ($orientation.value == "vertical") {
+                        spec = [M(w / 2, 0), L(w, y1), L(x2, y1), L(x2, y2), L(w, y2), L(w / 2, h), L(0, y2), L(x1, y2), L(x1, y1), L(0, y1), z];
+                    } else {
+                        spec = [M(0, h / 2), L(x1, 0), L(x1, y1), L(x2, y1), L(x2, 0), L(w, h / 2), L(x2, h), L(x2, y2), L(x1, y2), L(x1, h), z];
+                    }
+                    spec;
+                ]]></D>
+            </For>
+            <For ref="text">
+                <Font>$textFont</Font>
+                <Fill>$textColor</Fill>
+                <Color>$textColor</Color>
+                <PlainTextContent>
+                    <Arg>$textContent</Arg>
+                    <Arg>new Bound(0, 0, $box.w, $box.h)</Arg>
+                    <Arg>$textAlign</Arg>
+                </PlainTextContent>
+            </For>
+        </Behaviors>
+        <p:Content xmlns:p="http://www.evolus.vn/Namespace/Pencil" xmlns="http://www.w3.org/2000/svg">
+            <path id="path" style="stroke-linejoin: round;" />
             <text id="text" />
         </p:Content>
     </Shape>

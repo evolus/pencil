@@ -132,6 +132,7 @@ function TextToolOverlay() {
         var color = thiz.getColorByCommandValue(commandName);
         thiz.selector.setColor(color);
         thiz.selector.setupColors();
+        thiz.selector.setAllowClear(commandName == "backcolor");
         thiz.selector._commandName = commandName;
         thiz.selector._control = control;
 
@@ -156,7 +157,8 @@ function TextToolOverlay() {
         var color = thiz.selector.getColor();
         var control = thiz.selector._control;
         var commandName = thiz.selector._commandName;
-        thiz.runEditorCommand(commandName, color.toRGBAString());
+        var cssColor = (commandName == "backcolor" && color.a == 0) ? "transparent" : color.toRGBAString();
+        thiz.runEditorCommand(commandName, cssColor);
         thiz.updateButtonColor(control, color);
     }, false);
 

@@ -13,7 +13,7 @@ function ColorSelector() {
     //get the radius
     this.pinHeld = false;
 
-    this.updatingColor = true;
+    this.updatingColor = false;
 
     var thiz = this;
     //register the event handler
@@ -203,6 +203,7 @@ function ColorSelector() {
 
     this.bind("click", this.pickColor, this.pickerButton);
     this.bind("click", this.addToPalette, this.addToPaletteButton);
+    this.bind("click", this.clearColor, this.clearColorButton);
 }
 __extend(BaseTemplatedWidget, ColorSelector);
 
@@ -334,7 +335,7 @@ ColorSelector.prototype.setColor = function (color) {
 ColorSelector.prototype.setGridSelectorColor = function () {
     if (!this._initialized) this.initializeGridSelector();
 
-    var uppercaseVal = this.color.toRGBString().toUpperCase();
+    var uppercaseVal = this.color.a == 0 ? null : this.color.toRGBString().toUpperCase();
 
     var thiz = this;
     Dom.doOnAllChildRecursively(this.gridSelectorContainer, function (n) {
@@ -366,6 +367,7 @@ ColorSelector.prototype.loadRecentlyUsedColors = function () {
         }
         if (el[i].hasAttribute && el[i].hasAttribute("color")) {
             el[i].setAttribute("color", color);
+            el[i].setAttribute("title", color);
             el[i].setAttribute("style", "background-color: " + color);
         }
     }
@@ -374,6 +376,17 @@ ColorSelector.prototype.addToPalette = function () {
     if (!Pencil.controller || !Pencil.controller.doc) return;
     Pencil.controller.addColorIntoDocumentPalette(this.getColor());
     this.loadDocumentColors();
+};
+ColorSelector.prototype.setAllowClear = function (allow) {
+    this.clearColorButton.style.display = allow ? "" : "none";
+};
+ColorSelector.prototype.clearColor = function () {
+    this.color = Color.fromString("#FFFFFF00");
+    this.selectedCell = null;
+    this.clearSelectedColor(this.recentlyUsedColor);
+    this.invalidateUI(this.clearColorButton);
+    this._emitChangeEvent();
+    this._emitCloseEvent();
 };
 ColorSelector.prototype.loadDocumentColors = function () {
     Dom.toggleClass(this.documentPalettePane, "NoDocument", Pencil.controller && Pencil.controller.doc ? false : true);
@@ -404,6 +417,9 @@ ColorSelector.prototype.initializeGridSelector = function () {
     this._initialized = true;
 
     var thiz = this;
+    Dom.doOnAllChildRecursively(this.gridSelectorContainer, function (n) {
+        if (n.hasAttribute && n.hasAttribute("color")) n.setAttribute("title", n.getAttribute("color"));
+    });
     this.recentlyUsedColorElements = [];
     Dom.doOnAllChildren(this.recentlyUsedColor, function (n) {
         if (n.hasAttribute && n.hasAttribute("color")) {
@@ -429,6 +445,7 @@ ColorSelector.prototype.updateRecentlyUsedColors = function () {
     var colors = this.recentlyUsedColors.join(",");
     Config.set("gridcolorpicker.recentlyUsedColors", colors);
     this.updatingColor = false;
+    this.loadRecentlyUsedColors();
     this.clearSelectedColor(this.recentlyUsedColor);
 };
 ColorSelector.prototype.reloadRecentlyUsedColors = function () {
@@ -452,6 +469,7 @@ ColorSelector.prototype.reloadRecentlyUsedColors = function () {
         }
         //debug("color: " + color);
         e[i].setAttribute("color", color);
+        e[i].setAttribute("title", color);
         e[i].setAttribute("style", "background-color: " + color);
     }
 
@@ -474,7 +492,7 @@ ColorSelector.prototype.selectColorCell = function (cell, selectFromRecentlyUsed
         this.color =  Color.fromString(cell.getAttribute("color"));
         this.onValueChanged();
     } else {
-        var a = this.color.a;
+        var a = this.color.a > 0 ? this.color.a : 1;
         this.color =  Color.fromString(cell.getAttribute("color"));
         this.color.a = a;
 
@@ -536,11 +554,11 @@ ColorSelector.installGlobalListeners = function () {
         event.preventDefault();
         if (event.stopImmediatePropagation) event.stopImmediatePropagation();
 
-        var electron = require("electron");
+        var picker = ColorSelector.currentPickerInstance;
 
         var displays = remote.screen.getAllDisplays();
         if (!displays || displays.length <= 0) {
-            ColorSelector.currentPickerInstance.onColorPickingCanceled();
+            picker.onColorPickingCanceled();
             return;
         }
 
@@ -557,27 +575,34 @@ ColorSelector.installGlobalListeners = function () {
         var x = event.screenX;
         var y = event.screenY;
 
-        new Capturer().captureFullScreenData(
-            {
-                x: 0,
-                y: 0,
-                width: maxWidth,
-                height: maxHeight,
-                processor: function (canvas, context) {
-                    var pixelData = context.getImageData(x, y, 1, 1).data;
-                    return "#" + Color.Dec2Hex(pixelData[0]) + Color.Dec2Hex(pixelData[1]) + Color.Dec2Hex(pixelData[2]);
-                }
-            },
-            function (color, error) {
-                if (!color) {
-                    console.log("Error:", error);
-                    ColorSelector.currentPickerInstance.onColorPickingCanceled();
-                    return;
-                }
+        try {
+            new Capturer().captureFullScreenData(
+                {
+                    x: 0,
+                    y: 0,
+                    width: maxWidth,
+                    height: maxHeight,
+                    processor: function (canvas, context) {
+                        var px = Math.max(0, Math.min(canvas.width - 1, Math.round(x)));
+                        var py = Math.max(0, Math.min(canvas.height - 1, Math.round(y)));
+                        var pixelData = context.getImageData(px, py, 1, 1).data;
+                        return "#" + Color.Dec2Hex(pixelData[0]) + Color.Dec2Hex(pixelData[1]) + Color.Dec2Hex(pixelData[2]);
+                    }
+                },
+                function (color, error) {
+                    if (!color) {
+                        console.log("Error:", error);
+                        picker.onColorPickingCanceled();
+                        return;
+                    }
 
-                ColorSelector.currentPickerInstance.onColorPicked(color);
-                ColorSelector.currentPickerInstance = null;
-            });
+                    picker.onColorPicked(color);
+                    ColorSelector.currentPickerInstance = null;
+                });
+        } catch (e) {
+            console.log("Error:", e);
+            picker.onColorPickingCanceled();
+        }
     }, true);
 
     document.body.addEventListener("focus", function (event) {
@@ -624,7 +649,7 @@ ColorSelector.prototype.onColorPicked = function (color) {
     BaseWidget.closableProcessingDisabled = false;
     BaseWidget.unregisterClosable(ColorSelector._pickerClosable);
 
-    var a = this.color.a;
+    var a = this.color.a > 0 ? this.color.a : 1;
     this.color = Color.fromString(color);
     this.color.a = a;
     this.onValueChanged(this.pickerButton);
@@ -638,7 +663,6 @@ ColorSelector._pickerClosable = {
 };
 
 ColorSelector.CONFIG_EXTERNAL_COLOR_PICKER_PATH = Config.define("color.external_picker_path", "");
-ColorSelector.eyeDropper = new EyeDropper();
 ColorSelector.prototype.pickColor = function (event) {
     var thiz = this;
     // document.body.setAttribute("color-picker-active", true);

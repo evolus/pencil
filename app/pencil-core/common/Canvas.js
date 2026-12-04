@@ -9,6 +9,7 @@ function Canvas(element, options, containerScrollPane) {
     this.dragObservers = [];
 
     this.spaceHeld = false;
+    this.isPanning = false;
     this.painterPropertyMap = this.getPainterPropertyMap();
     this.duplicateMode = false;
     this.mouseUp = false;
@@ -43,6 +44,7 @@ function Canvas(element, options, containerScrollPane) {
     this.focusableBox = this.element.parentNode;
 
     this.addEventListener("mousedown", function (event) {
+        if (thiz.spaceHeld || event.button == 1) return;
         var inDrawing = Dom.findUpward(event.originalTarget, function (node) {
 
             return (node == thiz.svg);
@@ -262,22 +264,29 @@ function Canvas(element, options, containerScrollPane) {
     //     }
     // }, false);
 
-    this.svg.ownerDocument.addEventListener("keydown", function (event) {
-        if (event.keyCode == DOM_VK_SPACE && thiz.spaceHeld == false) {
+    var resetPanState = function () {
+        if (!thiz.spaceHeld && !thiz.isPanning) return;
+        thiz.spaceHeld = false;
+        thiz.isPanning = false;
+        Dom.removeClass(thiz._scrollPane, "PanReady");
+        Dom.removeClass(thiz._scrollPane, "PanDown");
+    };
+    this.focusableBox.addEventListener("keydown", function (event) {
+        if (event.keyCode != DOM_VK_SPACE) return;
+        if (thiz != Pencil.activeCanvas || !thiz._scrollPane) return;
+        if (event.ctrlKey || event.altKey || event.metaKey) return;
+
+        event.preventDefault();
+        if (!thiz.spaceHeld) {
             thiz.spaceHeld = true;
-            thiz._lastPX = thiz._currentPX;
-            thiz._lastPY = thiz._currentPY;
-            thiz._lastScrollX = thiz._scrollPane.scrollLeft || 0;
-            thiz._lastScrollY = thiz._scrollPane.scrollTop || 0;
-            Dom.addClass(thiz, "PanDown");
+            Dom.addClass(thiz._scrollPane, "PanReady");
         }
     }, false);
+    this.focusableBox.addEventListener("blur", resetPanState, false);
     this.svg.ownerDocument.addEventListener("keyup", function (event) {
-        if (event.keyCode == DOM_VK_SPACE && thiz.spaceHeld == true) {
-            thiz.spaceHeld = false;
-            Dom.removeClass(thiz, "PanDown");
+        if (event.keyCode == DOM_VK_SPACE && thiz.spaceHeld) {
+            resetPanState();
         }
-
     }, false);
 
     this.propertyMenuItem.addEventListener("command", function (event) {
@@ -987,6 +996,11 @@ Canvas.prototype.handleScrollPane = function(event) {
 }
 
 Canvas.prototype.handleMouseUp = function (event) {
+    if (this.isPanning) {
+        this.isPanning = false;
+        Dom.removeClass(this._scrollPane, "PanDown");
+        return;
+    }
     if (this.executeEventHooks(event)) return;
     //if (this.gestureHelper && this.gestureHelper.handleMouseUp(event)) return;
 
@@ -1238,6 +1252,12 @@ Canvas.prototype.handleResizeMouseMove = function (event) {
     return false;
 };
 Canvas.prototype.handleMouseMove = function (event, fake) {
+    if (this.isPanning) {
+        this._scrollPane.scrollLeft = this._panStartScrollX - (event.clientX - this._panStartClientX);
+        this._scrollPane.scrollTop = this._panStartScrollY - (event.clientY - this._panStartClientY);
+        if (!fake) event.preventDefault();
+        return;
+    }
     if (!fake && this.handleResizeMouseMove(event)) return;
     if (this.executeEventHooks(event)) return;
 
@@ -1250,18 +1270,6 @@ Canvas.prototype.handleMouseMove = function (event, fake) {
 
         this._currentPX = event.clientX / this.zoom;
         this._currentPY = event.clientY / this.zoom;
-
-        if (this.spaceHeld) {
-            var spanx = this._lastScrollX
-                    + (this._lastPX - Math.round(this._currentPX)) * this.zoom;
-            var spany = this._lastScrollY
-                    + (this._lastPY - Math.round(this._currentPY)) * this.zoom;
-
-            this.parentNode.scrollTop = spany;
-            this.parentNode.scrollLeft = spanx;
-
-            return;
-        }
 
         if (event.originalTarget
                 && event.originalTarget.nodeName
@@ -2128,6 +2136,15 @@ Canvas.prototype.handleMouseDown = function (event) {
     event.preventDefault();
 
     tick("begin");
+    if (this._scrollPane && ((this.spaceHeld && event.button == 0) || event.button == 1)) {
+        this.isPanning = true;
+        this._panStartClientX = event.clientX;
+        this._panStartClientY = event.clientY;
+        this._panStartScrollX = this._scrollPane.scrollLeft;
+        this._panStartScrollY = this._scrollPane.scrollTop;
+        Dom.addClass(this._scrollPane, "PanDown");
+        return;
+    }
     Dom.emitEvent("p:CanvasMouseDown", this.element, {});
 
     if (this.executeEventHooks(event)) return;

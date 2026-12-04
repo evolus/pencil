@@ -2,6 +2,16 @@ function Controller(canvasPool, applicationPane) {
     this.canvasPool = canvasPool;
     this.applicationPane = applicationPane;
     this.activePageLoading = false;
+    this._modified = false;
+    Object.defineProperty(this, "modified", {
+        get: function () {
+            return this._modified;
+        },
+        set: function (value) {
+            this._modified = value;
+            this.applicationPane.updateDocumentTitle();
+        }
+    });
     var thiz = this;
     this.canvasPool.canvasContentModifiedListener = function (canvas) {
         thiz.handleCanvasModified(canvas);
@@ -467,7 +477,7 @@ Controller.prototype.invalidateContentNode = function (node, onDoneCallback) {
         });
     }
 
-    Dom.workOn("//svg:g[@p:type='Shape']", node, function (shapeNode) {
+    Dom.workOn("//svg:g[@p:type='Shape']", node, (shapeNode) => {
         var defId = shapeNode.getAttributeNS(PencilNamespaces.p, "def");
         var def = CollectionManager.shapeDefinition.locateDefinition(defId);
 
@@ -1271,23 +1281,23 @@ Controller.prototype.rasterizeSelection = function (options) {
 };
 
 Controller.prototype.copyAsRef = function (sourcePath, callback) {
-    var originalSourcePath = sourcePath;
-
-    if (this.pathToRefCache && this.pathToRefCache[originalSourcePath]) {
-        callback(this.pathToRefCache[originalSourcePath]);
-        return;
-    }
-
     if (!path.isAbsolute(sourcePath)) {
         sourcePath = path.normalize(path.join(path.dirname(this.documentPath), sourcePath));
         console.log("Resolving relative path to: ", sourcePath);
+    }
+
+    var cacheKey = sourcePath + "@" + fs.statSync(sourcePath).mtimeMs;
+
+    if (this.pathToRefCache && this.pathToRefCache[cacheKey]) {
+        callback(this.pathToRefCache[cacheKey]);
+        return;
     }
 
     var id = Util.newUUID() + path.extname(sourcePath) || ".data";
     var filePath = path.join(this.makeSubDir(Controller.SUB_REFERENCE), id);
 
     if (!this.pathToRefCache) this.pathToRefCache = {};
-    this.pathToRefCache[originalSourcePath] = id;
+    this.pathToRefCache[cacheKey] = id;
 
     var rd = fs.createReadStream(sourcePath);
     rd.on("error", function (error) {
@@ -1893,6 +1903,8 @@ window.addEventListener("beforeunload", function (event) {
         event.returnValue = false;
         return;
     }
+
+    Config.set("view.startMaximized", remote.getCurrentWindow().isMaximized());
 
     if (remote.app.devEnable) return;
 

@@ -240,7 +240,7 @@ CollectionManager._loadStencil = function (dir, parser, isSystem, isDeveloperSte
         if (!collection) { return null; }
 
         collection.userDefined = isSystem ? false : true;
-        collection.installDirPath = dir;
+        collection.installRootDir = dir;
         collection.developerStencil = isDeveloperStencil ? true : false;
         CollectionManager.addShapeDefCollection(collection);
 
@@ -478,7 +478,7 @@ CollectionManager.installCollection = function(targetDir, callback) {
                     }
                 }
                 collection.userDefined = true;
-                collection.installDirPath = targetDir;
+                collection.installRootDir = targetDir;
 
                 //install fonts
                 CollectionManager.installCollectionFonts(collection);
@@ -641,12 +641,13 @@ CollectionManager.removeCollectionDir = function (targetDir, onRemoved) {
 CollectionManager.uninstallCollection = function (collection, callback) {
     callback = callback || function() {};
 
-    if (!collection.installDirPath || !collection.userDefined) {
+    var targetDir = collection.installRootDir || collection.installDirPath;
+    if (!targetDir || !collection.userDefined) {
         return callback();
     }
 
     ApplicationPane._instance.busy();
-    CollectionManager.removeCollectionDir(collection.installDirPath, function (err) {
+    CollectionManager.removeCollectionDir(targetDir, function (err) {
         ApplicationPane._instance.unbusy();
 
         if (!err) {
@@ -657,26 +658,27 @@ CollectionManager.uninstallCollection = function (collection, callback) {
     });
 };
 CollectionManager.selectDeveloperStencilDir = function () {
-	//alert("Please select the directory that contains the 'Definition.xml' file of your stencil");
+    var savedPath = Config.get("dev.stencil.path");
+    var defaultPath = os.homedir();
+    if (savedPath && savedPath != "none" && savedPath != "null" && fs.existsSync(savedPath)) {
+        defaultPath = fs.statSync(savedPath).isDirectory() ? savedPath : path.dirname(savedPath);
+    }
+
     dialog.showOpenDialog({
-        title: "Select Developer Stencil 'Definition.xml' file",
-        defaultPath: Config.get("dev.stencil.path") || os.homedir(),
-        filters: [
-            { name: "Definition.xml", extensions: ["xml"] }
-        ]
-
-    }, function (filenames) {
-
-        ApplicationPane._instance.unbusy();
-        if (!filenames || filenames.length <= 0) return;
-        var filePath = filenames[0];
-        if (path.basename(filePath) != "Definition.xml") {
-            Dialog.error("The selected file is invalid. Please select the 'Definition.xml' file of your stencil.");
+        title: "Select Developer Stencil Directory",
+        defaultPath: defaultPath,
+        properties: ["openDirectory"]
+    }).then(function (res) {
+        if (!res || res.canceled || !res.filePaths || res.filePaths.length <= 0) return;
+        var dirPath = res.filePaths[0];
+        var definitionFile = CollectionManager.findDefinitionFile(dirPath);
+        if (!definitionFile) {
+            Dialog.error("The selected directory does not contain a 'Definition.xml' file.");
             return;
         }
-        Config.set("dev.stencil.path", filenames[0]);
+        Config.set("dev.stencil.path", definitionFile);
         CollectionManager.loadStencils();
-    }.bind(this));
+    });
 };
 CollectionManager.unselectDeveloperStencilDir = function () {
     Config.set("dev.stencil.path", "none");
