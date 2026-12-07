@@ -18,6 +18,7 @@ CollectionPane.prototype.setVisibleCollection = function (collection, value) { /
 CollectionPane.prototype.initialize = function () {
     var thiz = this;
     this.collectionManagementButton.addEventListener("click", function (event) {
+        thiz.closePicker();
         new CollectionManagementDialog(thiz).open();
     });
     this.bind("click", function (event) {
@@ -34,14 +35,33 @@ CollectionPane.prototype.handleCollectionContextMenu = function (collection, eve
 CollectionPane.prototype.addDefDataToDataTransfer = function (def, event) {
     if (def.shape) {
         event.dataTransfer.setData("pencil/shortcut", def.id);
+        nsDragAndDrop.setData("pencil/shortcut", def.id);
+    } else if (def instanceof PrivateShapeDef) {
+        event.dataTransfer.setData("pencil/privatedef", def.id);
+        nsDragAndDrop.setData("pencil/privatedef", def.id);
     } else {
         event.dataTransfer.setData("pencil/def", def.id);
+        nsDragAndDrop.setData("pencil/def", def.id);
     }
     // event.dataTransfer.setData("pencil/def", def.id);
     event.dataTransfer.setData("collectionId", def.collection ? def.collection.id : 0);
+    nsDragAndDrop.setData("collectionId", def.collection ? def.collection.id : 0);
 };
+CollectionPane.GROUPS = ["Stencil Builder", "Developer", "Installed", "Built-in"];
+
 CollectionPane.prototype.getCollections = function () {
     return CollectionManager.shapeDefinition.collections;
+};
+CollectionPane.prototype.getCollectionGroups = function () {
+    return CollectionPane.GROUPS;
+};
+CollectionPane.prototype.getCollectionGroupIndex = function (collection) {
+    if (collection.builderStencil) return 0;
+    if (collection.developerStencil) return 1;
+    return collection.userDefined ? 2 : 3;
+};
+CollectionPane.prototype.getRecentCollectionConfigName = function () {
+    return "Collection.recentCollectionIds";
 };
 CollectionPane.prototype.isShowCollection = function (collection) {
     return collection.visible == true;

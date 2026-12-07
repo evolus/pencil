@@ -38,6 +38,7 @@ function StencilGeneratorDialog() {
     var imgCount = 0;
     Dom.registerEvent(this.imageSelector, "drop", function (event) {
         var files = event.dataTransfer.files;
+        var rejectedFiles = [];
         if (files.length > 0) {
             for (var i = 0; i < files.length; i++) {
                 var dblFiles = false;
@@ -48,11 +49,19 @@ function StencilGeneratorDialog() {
                         break;
                     }
                 }
-                if (index < 0 || dblFiles == true) continue;
+                if (dblFiles == true) continue;
+                var ext = Util.getFileExtension(files[i].name);
+                if (index < 0 || !thiz.isSupportedExtension(ext)) {
+                    rejectedFiles.push(files[i].name);
+                    continue;
+                }
                 addItem(event.dataTransfer.files[i]);
             }
         }
         thiz.imageCount.innerHTML = thiz.imagePaths.length + " image found";
+        if (rejectedFiles.length > 0) {
+            Dialog.error("Unsupported image file", "Cannot load: " + rejectedFiles.join(", "));
+        }
     }, false);
 
     this.bind("change", function (event) {
@@ -91,8 +100,13 @@ function StencilGeneratorDialog() {
 
 __extend(WizardDialog, StencilGeneratorDialog);
 
+StencilGeneratorDialog.prototype.isSupportedExtension = function (ext) {
+    return ["png", "jpg", "jpeg", "gif", "bmp"].indexOf(("" + ext).toLowerCase()) != -1;
+};
+
 StencilGeneratorDialog.prototype.invalidateFinish = function () {
-    for (var i in thiz.imagePaths) {
+    this.stencils = [];
+    for (var i in this.imagePaths) {
         if (this.imagePaths[i].checked)
         this.stencils.push(this.imagePaths[i]._stencil);
     }
@@ -153,6 +167,7 @@ StencilGeneratorDialog.prototype.onSelectionChanged = function () {
 StencilGeneratorDialog.prototype.initStencils = function () {
     var thiz = this;
     this.preloadStencils(function (stencils, listener) {
+        thiz.stencils = stencils;
         for (i in thiz.imagePaths) {
             thiz.imagePaths[i]._stencil = stencils[i];
             if (thiz.imagePaths[i].checked != null) {
@@ -223,12 +238,31 @@ StencilGeneratorDialog.prototype.loadStencil = function (result, stencils, index
     thiz = this;
     try {
         if (index < stencils.length) {
-            if ("png|jpg|gif|bmp".indexOf(stencils[index]._ext) != -1) {
+            if (this.isSupportedExtension(stencils[index]._ext)) {
                 var img = new Image();
 
                 img._stencils = stencils;
                 img._result = result;
                 img._index = index;
+
+                img.onerror = function () {
+                    var failedFile = stencils[index];
+                    var idx = thiz.imagePaths.indexOf(failedFile);
+                    if (idx !== -1) {
+                        thiz.imagePaths.splice(idx, 1);
+                        for (var c = 0; c < thiz.imageList.children.length; c++) {
+                            if (thiz.imageList.children[c]._path == failedFile.path) {
+                                thiz.imageList.removeChild(thiz.imageList.children[c]);
+                                break;
+                            }
+                        }
+                        thiz.imageCount.innerHTML = thiz.imagePaths.length + " image found";
+                    }
+                    listener.onTaskDone();
+                    Dialog.error("Invalid image file", "Failed to load image: " + failedFile.name, function () {
+                        thiz.onBack();
+                    });
+                };
 
                 img.onload = function () {
                     var _index = img._index;
@@ -241,7 +275,7 @@ StencilGeneratorDialog.prototype.loadStencil = function (result, stencils, index
                     try {
                         var readOnDone = function (fileData) {
                             //var data = Base64.encode(fileData, true);
-                            var data = new Buffer(fileData).toString("base64");
+                            var data = Buffer.from(fileData).toString("base64");
                             var st = {
                                 id: "img_" + _index,
                                 label: _stencils[_index]._label,
@@ -282,15 +316,15 @@ StencilGeneratorDialog.prototype.generateId = function (s) {
 };
 StencilGeneratorDialog.prototype.createCollection = function () {
     var thiz = this;
-
     dialog.showSaveDialog({
         title: "Save as",
         defaultPath: os.homedir(),
         filters: [
             { name: "Stencil file", extensions: ["zip"] }
         ]
-    }, function (filePath) {
-        if (!filePath) return;
+    }).then(function (fileSelection) {
+        if (!fileSelection || fileSelection.canceled || !fileSelection.filePath) return;
+        var filePath = fileSelection.filePath;
         var starter = function (listener) {
             try {
                 var s = "<Shapes xmlns=\"http://www.evolus.vn/Namespace/Pencil\" \n" +
@@ -310,22 +344,23 @@ StencilGeneratorDialog.prototype.createCollection = function () {
                         index++;
                         if (index >= thiz.stencils.length) {
                             s += "</Shapes>";
-
                             try {
                                 var tempDir = tmp.dirSync({ keep: false, unsafeCleanup: true });
 
                                 var file = fs.createWriteStream(tempDir.name + "/" + "Definition.xml");
+                                file.on('open', function() {
+                                    fs.writeFile(file.path, s, (err) => {
+                                        if (err) throw err;
+                                        var iconFolder = fs.mkdirSync(tempDir.name + "/" + "icon");
 
-                                fs.writeFile(file.path, s, (err) => {
-                                    if (err) throw err;
-                                    var iconFolder = fs.mkdirSync(tempDir.name + "/" + "icon");
-
-                                    var archiver = require("archiver");
-                                    var archive = archiver("zip");
-                                    var output = fs.createWriteStream(filePath);
-                                    archive.pipe(output);
-                                    archive.directory(tempDir.name, "/", {});
-                                    archive.finalize();
+                                        var archiver = require("archiver");
+                                        var archive = archiver("zip");
+                                        var output = fs.createWriteStream(filePath);
+                                        
+                                        archive.pipe(output);
+                                        archive.directory(tempDir.name, "/", {});
+                                        archive.finalize();
+                                    });
                                 });
                             } catch (e5) {
                                 console.log(e5);
@@ -430,7 +465,7 @@ StencilGeneratorDialog.prototype.buildShape = function (shapeDef) {
             "                    ]]>\n" +
             "                    </Impl>\n" +
             "            </Action>\n" +
-            "            <Action id=\"selectExternalFile\" displayName=\"Load Linked Image...\">\n" +
+            "            <Action id=\"selectExternalFileEmbedded\" displayName=\"Load Image...\">\n" +
             "                <Impl>\n" +
             "                    <![CDATA[\n" +
             "                        var thiz = this;\n" +
@@ -442,21 +477,6 @@ StencilGeneratorDialog.prototype.buildShape = function (shapeDef) {
             "                                thiz.setProperty(\"fillColor\", Color.fromString(\"#ffffff00\"));\n" +
             "                            }\n" +
             "                        });\n" +
-            "                    ]]>\n" +
-            "                    </Impl>\n" +
-            "            </Action>\n" +
-            "            <Action id=\"selectExternalFileEmbedded\" displayName=\"Load Embedded Image...\">\n" +
-            "                <Impl>\n" +
-            "                    <![CDATA[\n" +
-            "                        var thiz = this;\n" +
-            "                        ImageData.prompt(function(data) {\n" +
-            "                            if (!data) return;\n" +
-            "                            thiz.setProperty(\"imageData\", data);\n" +
-            "                            thiz.setProperty(\"box\", new Dimension(data.w, data.h));\n" +
-            "                            if (data.data.match(/\\.png$/)) {\n" +
-            "                                thiz.setProperty(\"fillColor\", Color.fromString(\"#ffffff00\"));\n" +
-            "                            }\n" +
-            "                        }, \"embedded\");\n" +
             "                    ]]>\n" +
             "                    </Impl>\n" +
             "            </Action>\n" +

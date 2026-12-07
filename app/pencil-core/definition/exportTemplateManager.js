@@ -10,7 +10,6 @@ ExportTemplateManager.SUPPORTED_TYPES_NAMES = {
 };
 
 ExportTemplateManager.addTemplate = function (template, type) {
-    console.log("add template", template, type);
     if (!ExportTemplateManager.templates[type]) {
         ExportTemplateManager.templates[type] = [];
     }
@@ -97,7 +96,7 @@ ExportTemplateManager._loadUserDefinedTemplatesIn = function (templateDir, type)
             ExportTemplateManager.addTemplate(template, type);
         })
     } catch (e) {
-        console.error(e);
+        //console.error(e);
     }
 };
 
@@ -132,46 +131,55 @@ ExportTemplateManager.installNewTemplate = function (type, callback) {
     dialog.showOpenDialog({
         title: "Open template document",
         defaultPath: Config.get("template.install.recentlyDirPath", null) || os.homedir(),
+        properties: ["openFile"],
         filters: [
             { name: "Template files", extensions: ["epxt", "zip"] }
         ]
-    }, function (filenames) {
-        if (!filenames || filenames.length <= 0) return;
-        Config.set("template.install.recentlyDirPath", path.dirname(filenames[0]));
-        ExportTemplateManager.installTemplateFromFile(filenames, type, callback);
+    }).then(function (res) {
+        if (!res || res.canceled || !res.filePaths || res.filePaths.length <= 0) return;
+        Config.set("template.install.recentlyDirPath", path.dirname(res.filePaths[0]));
+        ExportTemplateManager.installTemplateFromFile(res.filePaths[0], type, callback);
     });
-}
-ExportTemplateManager.installTemplateFromFile = function (file, type , callback) {
-    console.log("begin install template, from file : " + file);
-    var readStream = fs.createReadStream(file.toString());
-    var targetDir = ExportTemplateManager.getUserTemplateDirectory().toString();
-    targetDir = targetDir.concat("/"+type);
-    var index = readStream.path.lastIndexOf("/");
-    var fileName = readStream.path.substring(index + 1);
-    targetDir = targetDir.concat("/" + fileName.replace(/\.[^\.]+$/, "") + "_" + Math.ceil(Math.random() * 1000) + "_" + (new Date().getTime()));
-    readStream
-    .pipe(unzip.Extract({path: targetDir}))
-    .on("entry", function (entry) {
-        var stat = fs.statSync(targetDir);
-        if(!stat || !stat.isDirectory()) {
-            fs.mkdirSync(targetDir);
+};
+ExportTemplateManager.installTemplateFromFile = function (filePath, type, callback) {
+    console.log("begin install template, from file : " + filePath);
+    var baseName = path.basename(filePath).replace(/\.[^\.]+$/, "");
+    var targetDir = path.join(
+        ExportTemplateManager.getUserTemplateDirectory(),
+        type,
+        baseName + "_" + Math.ceil(Math.random() * 1000) + "_" + Date.now()
+    );
+
+    var AdmZip = require("adm-zip");
+    var zip;
+    try {
+        zip = new AdmZip(filePath);
+    } catch (e) {
+        Util.error(Util.getMessage("error.installing.template"), e.message || String(e), Util.getMessage("button.close.label"));
+        return;
+    }
+
+    zip.extractAllToAsync(targetDir, true, function (err) {
+        if (err) {
+            Util.error(Util.getMessage("error.installing.template"), err.message || String(err), Util.getMessage("button.close.label"));
+            deleteFileOrFolder(targetDir);
+            return;
         }
-    })
-    .on("close", function() {
         try {
             var template = ExportTemplate.parse(targetDir);
-
-            if (!template) throw Util.getMessage("template.cannot.be.parsed");
+            if (!template) throw new Error(Util.getMessage("template.cannot.be.parsed"));
 
             console.log("new Template: ", template.name);
-            if (ExportTemplateManager.templateMap[template.id]) throw Util.getMessage("template.has.been.installed", template.name);
-            Util.info(Util.getMessage("template.has.been.installed.successfully", template.name));
+            if (ExportTemplateManager.templateMap[template.id]) {
+                throw new Error(Util.getMessage("template.has.been.installed", template.name));
+            }
+            Dialog.alert(Util.getMessage("template.has.been.installed.successfully", template.name));
             ExportTemplateManager.loadTemplates();
             if (callback) {
                 callback();
             }
         } catch (e) {
-            Util.error(Util.getMessage("error.installing.template"), e.message, Util.getMessage("button.close.label"));
+            Util.error(Util.getMessage("error.installing.template"), e.message || String(e), Util.getMessage("button.close.label"));
             deleteFileOrFolder(targetDir);
         }
     });
