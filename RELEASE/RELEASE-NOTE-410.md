@@ -1,0 +1,48 @@
+# RELEASE NOTES 4.1.0
+
+- Support canvas panning with Space + left mouse drag and middle mouse drag (#299, #346, #525, #628)
+- Replace collection selector strip with a header picker popup: thumbnail, name and description, name filter, recent and type groups
+- Add Block Arrow and Double Arrow shapes to Common Shapes (#664)
+- Add curve control handles to unconnected Free Line in Curvy mode, with Reset Curve Control Points action (#488)
+- Save .epgz documents atomically via a temporary .saving file, preventing 0-byte or truncated files (#543, #593, #606)
+- Add Clear color button to color selector and support clearing Rich Text highlight (#121)
+- Add `reorder_pages` MCP tool keeping pages in tree order
+- Add `update_shape_links` MCP tool and page link read-back
+- Add HTML export MCP tools (`list_export_templates`, `export_document_html`)
+- Add collection settings MCP tools (`get_collection_settings`, `update_collection_settings`)
+- Add developer collection MCP tools (`register_developer_collection_batch_dir`, `list_developer_collections`, `reload_developer_collections`)
+- Render page background color, background pages and page margin in `render_preview`
+- Resize `render_preview` PNG captures to the reported pixel size on HiDPI screens
+- Improve `insert_shapes` error reporting and literal validation
+- Support short hex color codes (#365)
+- Add typed and Grid colors to Recently used colors immediately, with hex tooltips (#422)
+- Add asterisk to unsaved document name in window title (#453)
+- Remember window maximized state across restarts (#181)
+- Add left-handed clipboard shortcuts: Ctrl+Insert, Shift+Insert and Shift+Delete (#738)
+- Merge Load Linked Image and Load Embedded Image actions into Load Image... (#110)
+- Add website link to About dialog (#441)
+- Restyle side pane tabs with accent active tab and icon-only pin button
+- Scale collection custom layout smoothly on pane resize
+- Speed up custom font loading
+- Fix opening .epz documents from the command line and via file association (#77)
+- Fix "Unsupported Document type" error for uppercase file extensions (#456)
+- Fix opening old .ep documents that contain shapes from uninstalled collections (#656, #599)
+- Fix dragged or linked images not refreshing when the file changes on disk (#91)
+- Fix NaN page image height in PDF/print export when page notes are on (#448)
+- Fix paper height for Letter size in PDF/print export (#410)
+- Fix Ctrl+E and page tab context menu exporting the wrong page (#307)
+- Fix exported page filenames dropping Unicode letters (#527)
+- Fix missing thumbnails and page names in Clickable Prototype HTML export (#759, #819)
+- Fix installing export templates (#171)
+- Fix missing icons in collections installed from repository (#379)
+- Fix Load Developer Stencil Directory (#758)
+- Fix Stencil Generator hanging on unsupported image files (#646)
+- Fix Basic Web Elements Table showing only 13 columns (#374)
+- Fix Basic Web Elements Pane text padding handle when text is empty or centered (#421)
+- Remove unused Text properties from Sketchy GUI Grid 960 (#416)
+- Fix button mnemonic underline alignment (#489)
+- Fix error on '&' in plain text values (#305)
+- Fix page background color changes from properties sidebar not being applied (#823)
+- Fix color picker screen capture (#772)
+- Fix high CPU use while idle caused by the hidden agent status pill
+- Fix canvas pool eviction during HTML export
