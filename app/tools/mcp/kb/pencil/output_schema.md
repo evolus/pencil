@@ -177,6 +177,7 @@ A `GroupNode` organizes multiple layout elements into a cohesive logical unit wi
 | :--- | :--- | :--- | :--- |
 | `id` | `string` | Optional alphanumeric string (e.g., `"grp_modal_content"`, `"grp_nav_menu"`). | Unique container identifier mapped in `idMap`. |
 | `type` | `string` | Must be the exact literal string `"@group"`. | Identifies this node as a group container. |
+| `group` | `boolean` | Optional, default `false`. `true` requires at least 2 children. | `true` creates a real Pencil group (one selectable shape that can carry a page link, e.g. a clickable card containing a separately linked button). `false` only places the children; they stay separate shapes. |
 | `layout` | `string` | Optional: `"vertical"` (aliases: `"column"`, `"col"`), `"horizontal"` (alias: `"row"`), or `"none"` / omitted. | Automated layout mode. Stacks children sequentially along the axis. |
 | `gap` | `number` | Optional positive number (px, default: 0). | Spacing between children. **Only valid on `vertical` and `horizontal` groups; must NOT be specified on null/unmanaged groups.** |
 | `padding` | `number` \| `array` \| `object` | Optional scalar `16`, 2-item `[v, h]`, 4-item `[top, right, bottom, left]`, or `{ top, right, bottom, left }` (px, default: 0). | Inner container padding around children. |

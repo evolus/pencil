@@ -38,6 +38,7 @@ When inserting shapes via `insert_shapes`, provide an array of shape descriptor 
 | `box` | `object` | Optional | Bounding box coordinates `{ x, y, w, h }`. Dimensions `w` and `h` override default stencil size. |
 | `properties` | `object` | Optional | Key-value dictionary of stencil-specific properties (e.g. `label`, `fillColor`). **All properties are optional**; omitted properties automatically receive stencil defaults. |
 | `children` | `array` | Optional | Array of nested shape descriptors when creating composite groups (`type: "@group"`). |
+| `group` | `boolean` | Optional | On a `@group` with at least 2 children: `true` creates a real Pencil group, selected, moved and linked as one shape; its `id` maps to the group UUID in `idMap`. Default `false`: the children stay separate shapes. |
 | `layout` | `string` | Optional | Automated layout mode for `@group`: `"vertical"` (column), `"horizontal"` (row), or `"none"`. |
 | `gap` | `number` | Optional | Spacing in pixels between consecutive children in layout groups (default: 0). Applicable only when `layout` is `"vertical"` or `"horizontal"`; must not be specified on null/unmanaged groups. |
 | `padding` | `number` \| `object` | Optional | Inner padding for layout group in pixels (uniform number, array, or `{ top, right, bottom, left }`). |

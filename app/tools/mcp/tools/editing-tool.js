@@ -89,6 +89,7 @@ var ShapeElementSchema = z.object({
     style: z.union([z.string(), z.array(z.string())]).optional().describe("Optional named style preset (or array of style names applied left-to-right) defined in the top-level 'styles' dictionary. When 'style' is specified, 'type' can be omitted because the style supplies it. If 'type' is also specified, it must match the style's shape type."),
     properties: z.record(z.any()).optional().describe("Optional custom shape properties dictionary (e.g. { 'label': 'Submit', 'fillColor': '#2563ebff' }). All shape properties are completely optional; Pencil automatically applies stencil-defined defaults for any omitted properties or if 'properties' is omitted entirely. Only declare properties you want to customize. For ImageData properties (e.g. 'url', 'imageData'), specify collection resources directly via 'collection://[@collectionId/]path/to/resource' or bare '@collectionId/path/to/resource' (e.g. 'collection://@lucideIcons/search.svg', '@lucideIcons/search.svg', or 'collection://icons/search.svg' within the shape's own collection). Pre-flight validation checks resource existence on disk and delivers Levenshtein fuzzy suggestions on typos."),
     children: z.array(z.any()).optional().describe("Nested child element descriptors for group shapes (@group)."),
+    group: z.boolean().optional().describe("On an @group with at least 2 children: true creates a real Pencil group that is selected, moved and linked as one shape (its 'id' maps to the group UUID in 'idMap'). Default false: the children are placed and stay separate shapes. Use it only when the cluster must act as one shape, e.g. a card that links to a page while a button inside it links elsewhere."),
     layout: z.enum(["vertical", "horizontal", "column", "row", "none"]).optional().describe("Automated layout mode for @group elements: 'vertical' (or 'column') stacks children top-to-bottom; 'horizontal' (or 'row') stacks children left-to-right; 'none' or omitted preserves manual x/y coordinates. When layout is active, child elements only need to specify dimensions ('box.w', 'box.h' or properties.box) without manual coordinate calculation."),
     gap: z.number().optional().describe("Spacing in pixels between consecutive children along the layout axis (default: 0). Applicable only when layout is 'vertical' or 'horizontal'; must not be specified on null/unmanaged groups."),
     padding: z.union([
@@ -625,7 +626,8 @@ InsertShapesTool.prototype.execute = async function (args, context) {
     var idMap = {};
 
     var insertRecursive = async function (children, curX, curY) {
-        if (!Array.isArray(children)) return;
+        var nodes = [];
+        if (!Array.isArray(children)) return nodes;
         for (var i = 0; i < children.length; i++) {
             var child = children[i];
             if (!child) continue;
@@ -634,7 +636,17 @@ InsertShapesTool.prototype.execute = async function (args, context) {
             var targetY = child._layoutY !== undefined ? child._layoutY : (curY + (Number(child.y) || 0));
 
             if (child.type === "@group") {
-                await insertRecursive(child.children, targetX, targetY);
+                var memberNodes = await insertRecursive(child.children, targetX, targetY);
+                if (child.group) {
+                    canvas.selectMultiple(memberNodes);
+                    canvas.doGroupImpl_();
+                    var group = canvas.currentController;
+                    if (child.id) idMap[child.id.trim()] = group.id;
+                    insertedShapes.push({ id: group.id, providedId: child.id ? child.id.trim() : undefined, type: "group", members: memberNodes.map(function (n) { return n.id; }) });
+                    nodes.push(group.svg);
+                } else {
+                    nodes.push.apply(nodes, memberNodes);
+                }
             } else {
                 var shapeDef = child._resolvedShapeDef;
 
@@ -660,6 +672,7 @@ InsertShapesTool.prototype.execute = async function (args, context) {
                 canvas.insertShapeImpl_(shapeDef, null, valueMap);
 
                 var targetSvg = (canvas.currentController && canvas.currentController.svg);
+                nodes.push(targetSvg);
                 if (targetSvg) {
                     if (typeof Svg !== "undefined" && typeof Svg.ensureCTM === "function") {
                         Svg.ensureCTM(targetSvg, { a: 1, b: 0, c: 0, d: 1, e: targetX, f: targetY });
@@ -704,6 +717,7 @@ InsertShapesTool.prototype.execute = async function (args, context) {
                 }
             }
         }
+        return nodes;
     };
 
     await insertRecursive(elements, baseX, baseY);

@@ -723,6 +723,14 @@ function validateAndNormalizeInsertElements(elements, appPane, options) {
                     }
                 }
 
+                if (child.group !== undefined) {
+                    if (typeof child.group !== "boolean") {
+                        errors.push(currentPath + identifier + ": invalid 'group' value " + JSON.stringify(child.group) + ". Expected true or false.");
+                    } else if (child.group && (!Array.isArray(child.children) || child.children.length < 2)) {
+                        errors.push(currentPath + identifier + ": 'group: true' needs at least 2 children; Pencil cannot group a single shape.");
+                    }
+                }
+
                 if (child.align !== undefined) {
                     if (rawLayout === "none") {
                         errors.push(currentPath + identifier + ": 'align' cannot be specified on a null/unmanaged layout group. 'align' is only supported when 'layout' is 'vertical' or 'horizontal'.");
