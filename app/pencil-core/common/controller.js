@@ -631,12 +631,10 @@ Controller.prototype.removeRecentFile = function (filePath) {
     });
 };
 
-Controller.serializePageToDom = function (page, noContent) {
-    var dom = Controller.parser.parseFromString("<p:Page xmlns:p=\"" + PencilNamespaces.p + "\"></p:Page>", "text/xml");
+Controller.createPagePropertiesNode = function (dom, page) {
     var propertyContainerNode = dom.createElementNS(PencilNamespaces.p, "p:Properties");
-    dom.documentElement.appendChild(propertyContainerNode);
 
-    for (i in Page.PROPERTIES) {
+    for (var i in Page.PROPERTIES) {
         var name = Page.PROPERTIES[i];
         if (!page[name]) continue;
         var propertyNode = dom.createElementNS(PencilNamespaces.p, "p:Property");
@@ -645,6 +643,11 @@ Controller.serializePageToDom = function (page, noContent) {
         propertyNode.setAttribute("name", name);
         propertyNode.appendChild(dom.createTextNode(page[name] && page[name].toString() || page[name]));
     }
+    return propertyContainerNode;
+};
+Controller.serializePageToDom = function (page, noContent) {
+    var dom = Controller.parser.parseFromString("<p:Page xmlns:p=\"" + PencilNamespaces.p + "\"></p:Page>", "text/xml");
+    dom.documentElement.appendChild(Controller.createPagePropertiesNode(dom, page));
 
     // for old format .ep file
     if (page._contentNode) {
@@ -691,6 +694,11 @@ Controller.serializePageToDom = function (page, noContent) {
     }
 
     return dom;
+};
+Controller.prototype.serializePageProperties = function (page) {
+    var dom = Controller.parser.parseFromString(fs.readFileSync(page.tempFilePath, "utf8"), "text/xml");
+    dom.documentElement.replaceChild(Controller.createPagePropertiesNode(dom, page), Dom.getSingle("/p:Page/p:Properties", dom));
+    fs.writeFileSync(page.tempFilePath, Controller.serializer.serializeToString(dom), "utf8");
 };
 Controller.prototype.serializePage = function (page, outputPath) {
     var dom = Controller.serializePageToDom(page);
@@ -1535,6 +1543,9 @@ Controller.prototype.updatePageProperties = function (page, options) {
     if (page.id == this.activePage.id) {
         page.canvas.setSize(page.width, page.height);
     }
+
+    // Saving rewrites only pages that are loaded in a canvas; an unloaded page keeps its properties in its own file.
+    if (!page.canvas) this.serializePageProperties(page);
 
     this.invalidateBitmapFilePath(page);
     var p = this.activePage;
