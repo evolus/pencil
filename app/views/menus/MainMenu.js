@@ -83,6 +83,7 @@ MainMenu.prototype.setup = function () {
     this.register(UICommandManager.getCommand("openDocumentCommand"));
     this.register(UICommandManager.getCommand("saveDocumentCommand"));
     this.register(UICommandManager.getCommand("saveAsDocumentCommand"));
+    this.register(UICommandManager.getCommand("previewPrototypeCommand"));
     this.register(UICommandManager.getCommand("exportDocumentCommand"));
     this.register(UICommandManager.getCommand("printDocumentCommand"));
     this.register(UICommandManager.getCommand("closeDocumentCommand"));
@@ -216,21 +217,6 @@ MainMenu.prototype.setup = function () {
             new DocumentDiagTools.checkMissingResources();
         }
     }));
-
-    developerToolSubItems.push({
-        key: "previewPrototypeDev",
-        label: "Preview Prototype (dev)",
-        keepsPrototypePreview: true,
-        isAvailable: function () { return Pencil.controller.doc && Pencil.controller.doc.pages.length > 0; },
-        run: function () {
-            var pane = ApplicationPane._instance;
-            if (pane.isPrototypePreviewOpen()) {
-                pane.closePrototypePreview();
-            } else {
-                pane.openPrototypePreview();
-            }
-        }
-    });
 
 
     developerToolSubItems.push(Menu.SEPARATOR);

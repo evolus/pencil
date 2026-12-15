@@ -60,6 +60,27 @@ FileToolbar.prototype.registerCommands = function () {
     });
 
     UICommandManager.register({
+        key: "previewPrototypeCommand",
+        watchEvents: "p:ControllerStatusChanged p:DocumentChanged p:CanvasActived",
+        label: "Preview Prototype",
+        icon: "play_arrow",
+        keepsPrototypePreview: true,
+        isValid: function () { return Pencil.controller.doc && Pencil.controller.doc.pages.length > 0; },
+        run: function (event) {
+            // Holding the shortcut must not toggle preview on every key repeat.
+            if (event && event.repeat) return;
+
+            var pane = ApplicationPane._instance;
+            if (pane.isPrototypePreviewOpen()) {
+                pane.closePrototypePreview();
+            } else {
+                pane.openPrototypePreview();
+            }
+        },
+        shortcut: "Ctrl+Alt+RETURN",
+        shortcutLabel: "Ctrl+Alt+Enter"
+    });
+    UICommandManager.register({
         key: "exportDocumentCommand",
         label: "Export...",
         icon: "file_download",

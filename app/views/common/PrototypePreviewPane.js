@@ -46,7 +46,7 @@ PrototypePreviewPane.sharedUtil = require("./pencil-core/common/shared-util");
 
 PrototypePreviewPane.KEY_MAP = [
     {keyCode: DOM_VK_ESCAPE, run: function () { this.applicationPane.closePrototypePreview(); }},
-    {keyCode: DOM_VK_RETURN, ctrl: true, alt: true, run: function () { this.applicationPane.closePrototypePreview(); }},
+    {keyCode: DOM_VK_RETURN, ctrl: true, alt: true, ignoresRepeat: true, run: function () { this.applicationPane.closePrototypePreview(); }},
     {keyCode: DOM_VK_BACK_SPACE, run: function () { this.back(); }},
     {keyCode: DOM_VK_LEFT, alt: true, run: function () { this.back(); }},
     {keyCode: DOM_VK_LEFT, run: function () { this.navigateBy(-1); }},
@@ -335,7 +335,7 @@ PrototypePreviewPane.prototype.handleKeyDown = function (event) {
     });
     // Tab would move the focus into an iframe, where this listener gets no keys.
     if (entry || event.keyCode == DOM_VK_TAB) event.preventDefault();
-    if (entry) entry.run.call(this);
+    if (entry && !(entry.ignoresRepeat && event.repeat)) entry.run.call(this);
 };
 
 PrototypePreviewPane.prototype.writeFrameDocument = function () {

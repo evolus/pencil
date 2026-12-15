@@ -185,9 +185,11 @@
             flex-wrap: wrap;
             xmargin-top: -1.2ex;
         }
+        @toolbarContainer > * {
+            margin-top: @toolbar_gap;
+        }
         @toolbarContainer > * + * {
             margin-left: @toolbar_gap;
-            margin-top: @toolbar_gap;
         }
         @toolbarContainer *[label],
         @previewToolbarContainer *[label] {

@@ -446,7 +446,7 @@ ApplicationPane.prototype.closePrototypePreview = function (options) {
 };
 
 ApplicationPane.prototype.setContentVisible = function (visible) {
-    this.contentBody.style.visibility = visible ? "visible" : "hidden";
+    this.contentBody.style.visibility = visible ? "" : "hidden";
 };
 
 ApplicationPane.prototype._createUtilCanvas = function () {

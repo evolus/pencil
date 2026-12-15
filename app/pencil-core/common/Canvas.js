@@ -2509,7 +2509,7 @@ Canvas.prototype.setMemento = function (memento) {
     this.drawingLayer.appendChild(fragment);
 
     this.focusableBox.style.visibility = "hidden";
-    this.focusableBox.style.visibility = "visible";
+    this.focusableBox.style.visibility = "";
 
     var width = parseInt(memento.metadata.width, 10) || this.width;
     var height = parseInt(memento.metadata.height, 10) || this.height;

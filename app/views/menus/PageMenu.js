@@ -157,6 +157,16 @@ PageMenu.prototype.setup = function () {
     this.separator();
 
     this.register({
+        key: "PagePreviewPrototype",
+        icon: "play_arrow",
+        label: "Preview Prototype from This Page",
+        isEnabled: function () { return thiz.page },
+        run: function () {
+            ApplicationPane._instance.openPrototypePreview(thiz.page);
+        }
+    });
+
+    this.register({
         key: "exportPageAsPNGButton",
         label: "Export page as PNG...",
         isEnabled: function () { return thiz.page },

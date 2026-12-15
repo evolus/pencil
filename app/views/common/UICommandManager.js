@@ -19,7 +19,7 @@ UICommandManager.mapKey = function (name, keyCode, pcName, macName, macKeyCode) 
 //key literal to key code map
 UICommandManager.mapKey("BACK_SPACE", 8, "Backspace");
 UICommandManager.mapKey("TAB", 9, "Tab");
-UICommandManager.mapKey("RETURN", 13, "Return");
+UICommandManager.mapKey("RETURN", 13, "Enter", "Return");
 UICommandManager.mapKey("ENTER", 14, "Enter");
 UICommandManager.mapKey("SHIFT", 16, "Shift");
 UICommandManager.mapKey("CONTROL", 17, "Ctrl");
