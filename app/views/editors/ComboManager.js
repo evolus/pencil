@@ -4,7 +4,7 @@ function ComboManager() {
     this.renderer = ComboManager.DEFAULT_RENDERER;
     this.bind("click", function () {
         if (this.popup.isVisible()) {
-            if (thiz.selectingIndex) {
+            if (thiz.selectingIndex >= 0) {
                 thiz.selectItem(thiz.items[thiz.selectingIndex], true);
                 return;
             }
@@ -79,6 +79,7 @@ ComboManager.prototype.scrollTo = function(index) {
 ComboManager.prototype.setItems = function (items) {
     var first = null;
     this.items = items;
+    this.selectingIndex = -1;
     this.list.innerHTML = "";
     if (!this.items) return;
     for (var i = 0; i < items.length; i++) {
@@ -176,7 +177,7 @@ ComboManager.prototype.handleKeyDown = function (event) {
         if (this.selectedNode) {
             this.selectedNode.removeAttribute("selected");
         }
-        if (this.selectingIndex) {
+        if (this.selectingIndex >= 0) {
             this.list.childNodes[this.selectingIndex].removeAttribute("selected");
         }
         if (event.keyCode == DOM_VK_UP) {
