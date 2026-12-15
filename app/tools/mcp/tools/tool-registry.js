@@ -1,11 +1,12 @@
 /**
  * Tool Registry
  * Manages tool registration, discovery, and binding to McpServer instances.
- * Registers tools grouped across 5 functional catalog modules:
+ * Registers tools grouped across 6 functional catalog modules:
  * - kb-tool.js (Knowledge Base guidance tools)
  * - stencil-tool.js (Stencil collections & icon catalog tools)
  * - document-tool.js (Document inspection, rendering, and export tools)
  * - editing-tool.js (Granular canvas mutation & editing tools)
+ * - prototype-tool.js (In-app prototype preview and link checks)
  * - system-tool.js (Developer diagnostic tools)
  */
 
@@ -15,6 +16,7 @@ var kbTool = require("./kb-tool.js");
 var stencilTool = require("./stencil-tool.js");
 var documentTool = require("./document-tool.js");
 var editingTool = require("./editing-tool.js");
+var prototypeTool = require("./prototype-tool.js");
 var devTool = require("./dev-tool.js");
 var AgentFeedback = (typeof window !== "undefined" && window.AgentFeedback) ||
                     (typeof global !== "undefined" && global.AgentFeedback) ||
@@ -163,7 +165,10 @@ ToolRegistry.createDefault = function (options) {
     registry.register(new editingTool.ShiftLayoutTool());
     registry.register(new editingTool.UpdateShapeLinksTool());
 
-    // 5. Developer Collection Tools
+    // 5. Prototype Preview Tools
+    registry.register(new prototypeTool.PreviewPrototypeTool());
+
+    // 6. Developer Collection Tools
     registry.register(new devTool.RegisterDeveloperCollectionBatchDirTool());
     registry.register(new devTool.ReloadDeveloperCollectionsTool());
     registry.register(new devTool.ListDeveloperCollectionsTool());

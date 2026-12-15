@@ -116,7 +116,7 @@ Pencil runs the MCP server inside the app at `http://127.0.0.1:1919/mcp`. You do
 | --- | --- |
 | **Create & edit** | `insert_shapes` `update_shapes` `delete_shapes` `move_shapes` `align_shapes` `distribute_shapes` `shift_layout` `select_shapes` `update_shape_links` `render_design` |
 | **Pages & export** | `get_active_document` `get_page_content` `list_pages` `create_page` `update_page` `rename_page` `reorder_pages` `delete_page` `switch_page` `export_page` `export_document_html` `list_export_templates` |
-| **Inspect & see** | `render_preview` `find_shapes` `find_shapes_in_canvas` `list_shapes` |
+| **Inspect & see** | `render_preview` `preview_prototype` `find_shapes` `find_shapes_in_canvas` `list_shapes` |
 | **Stencils & icons** | `list_collections` `list_shape_definitions` `get_shape_definition` `get_collection_settings` `update_collection_settings` `list_resource_collections` `list_resource_dir` `search_resources` |
 | **Skills & docs** | `list_skills` `use_skill` `read_knowledge_base_document` |
 | **Stencil authoring** | `list_developer_collections` `reload_developer_collections` `register_developer_collection_batch_dir` |

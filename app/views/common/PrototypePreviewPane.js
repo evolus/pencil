@@ -9,10 +9,9 @@ function PrototypePreviewPane() {
     this.fit = true;
     this.showLinks = false;
 
-    this.layers = [];
+    this.renderer = new PrototypePageRenderer(this.frame);
+    this.rendered = null;
     this.hotspots = [];
-    this.svg = null;
-    this.pageSize = null;
     this.scale = 1;
     this.refreshTimer = null;
     this.flashTimer = null;
@@ -35,14 +34,12 @@ __extend(BaseTemplatedWidget, PrototypePreviewPane);
 PrototypePreviewPane.WATCHED_EVENTS = ["p:ContentModified", "p:DocumentChanged", "p:ControllerStatusChanged"];
 PrototypePreviewPane.REFRESH_DELAY = 300;
 PrototypePreviewPane.STAGE_MARGIN = 24;
-PrototypePreviewPane.SVG_LINE_HEIGHT = 1.428;
 PrototypePreviewPane.HOTSPOT_OUTSET = 3;
 PrototypePreviewPane.LABEL_GAP = 6;
 PrototypePreviewPane.FLASH_DURATION = 700;
 PrototypePreviewPane.HINT_DURATION = 4000;
 PrototypePreviewPane.TRAIL_LENGTH = 6;
 PrototypePreviewPane.linkHintShown = false;
-PrototypePreviewPane.sharedUtil = require("./pencil-core/common/shared-util");
 
 PrototypePreviewPane.KEY_MAP = [
     {keyCode: DOM_VK_ESCAPE, run: function () { this.applicationPane.closePrototypePreview(); }},
@@ -209,7 +206,7 @@ PrototypePreviewPane.prototype.open = function (startPage) {
     this.fit = Config.get(Config.PROTOTYPE_PREVIEW_FIT);
     this.setShowLinks(false);
 
-    this.writeFrameDocument();
+    this.renderer.writeFrameDocument();
 
     PrototypePreviewPane.WATCHED_EVENTS.forEach(function (name) {
         document.documentElement.addEventListener(name, this.refreshListener, false);
@@ -240,15 +237,13 @@ PrototypePreviewPane.prototype.close = function () {
     this.flowViews = [];
     Dom.empty(this.flowThumbnailContainer);
 
-    Dom.empty(this.frame.contentDocument.body);
+    this.renderer.clear();
     this.clearHotspots();
     this.document = null;
     this.startPage = null;
     this.currentPage = null;
     this.history = [];
-    this.layers = [];
-    this.svg = null;
-    this.pageSize = null;
+    this.rendered = null;
 };
 
 PrototypePreviewPane.prototype.showPage = function (page) {
@@ -338,24 +333,6 @@ PrototypePreviewPane.prototype.handleKeyDown = function (event) {
     if (entry && !(entry.ignoresRepeat && event.repeat)) entry.run.call(this);
 };
 
-PrototypePreviewPane.prototype.writeFrameDocument = function () {
-    var faces = [].concat(FontLoader.systemRepo.faces).concat(FontLoader.instance.allFaces);
-    var css = "html, body { margin: 0px; padding: 0px; overflow: hidden; background: transparent; }\n"
-            + "svg { display: block; line-height: " + PrototypePreviewPane.SVG_LINE_HEIGHT + "; }\n"
-            + PrototypePreviewPane.sharedUtil.buildFontFaceCSS(faces);
-
-    var doc = this.frame.contentDocument;
-    doc.open();
-    doc.write("<!DOCTYPE html><html><head><meta charset=\"utf-8\"/><style>" + css + "</style></head><body></body></html>");
-    doc.close();
-};
-
-PrototypePreviewPane.prototype.getBackgroundChain = function (page) {
-    var chain = [];
-    for (var p = page; p && chain.indexOf(p) < 0; p = p.backgroundPage) chain.push(p);
-    return chain;
-};
-
 PrototypePreviewPane.prototype.render = function (keepScroll) {
     var page = this.currentPage;
     this.updatePageControls();
@@ -363,47 +340,9 @@ PrototypePreviewPane.prototype.render = function (keepScroll) {
     var scrollLeft = this.stage.scrollLeft;
     var scrollTop = this.stage.scrollTop;
 
-    var doc = this.frame.contentDocument;
-    var margin = Pencil.controller.getDocumentPageMargin() || 0;
-    this.pageSize = {w: page.width - 2 * margin, h: page.height - 2 * margin};
-
-    var svg = doc.createElementNS(PencilNamespaces.svg, "svg");
-    svg.setAttribute("viewBox", [margin, margin, this.pageSize.w, this.pageSize.h].join(" "));
-
-    var chain = this.getBackgroundChain(page);
-    var deepest = chain[chain.length - 1];
-    var layers = [];
-    var error = null;
-
-    try {
-        if (deepest.backgroundColor) {
-            var rect = doc.createElementNS(PencilNamespaces.svg, "rect");
-            rect.setAttribute("x", "0");
-            rect.setAttribute("y", "0");
-            rect.setAttribute("width", deepest.width);
-            rect.setAttribute("height", deepest.height);
-            rect.setAttribute("style", "stroke: none; fill: " + deepest.backgroundColor.toRGBAString() + ";");
-            svg.appendChild(rect);
-        }
-
-        for (var i = chain.length - 1; i >= 0; i --) {
-            var layer = doc.createElementNS(PencilNamespaces.svg, "g");
-            var pageSVG = doc.importNode(Pencil.controller.getPageSVG(chain[i]), true);
-            while (pageSVG.firstChild) layer.appendChild(pageSVG.firstChild);
-            svg.appendChild(layer);
-            layers.push({page: chain[i], node: layer});
-        }
-    } catch (e) {
-        console.error("Prototype preview: unable to render page " + page.name, e);
-        error = e;
-        Dom.empty(svg);
-        layers = [];
-    }
-
-    Dom.empty(doc.body);
-    doc.body.appendChild(svg);
-    this.svg = svg;
-    this.layers = layers;
+    var rendered = this.renderer.render(page);
+    var error = rendered.error;
+    this.rendered = rendered;
     this.clearHotspots();
 
     this.stage.setAttribute("render-error", error != null);
@@ -419,56 +358,25 @@ PrototypePreviewPane.prototype.render = function (keepScroll) {
         return;
     }
 
-    // Text boxes have their final size only once the frame fonts are loaded.
-    doc.fonts.ready.then(function () {
-        if (this.layers == layers) this.collectHotspots();
+    this.renderer.whenFontsLoaded().then(function () {
+        if (this.rendered == rendered) this.updateHotspots();
     }.bind(this));
 };
 
-PrototypePreviewPane.prototype.collectHotspots = function () {
-    var layers = this.layers;
-    var firstActive = layers.length - 1;
-    while (firstActive > 0 && layers[firstActive].page.copyBackgroundLinks) firstActive --;
+PrototypePreviewPane.prototype.updateHotspots = function () {
+    this.hotspots = this.renderer.collectHotspots(this.rendered, this.scale);
 
-    var svgRect = this.svg.getBoundingClientRect();
-    var hotspots = [];
-
-    for (var i = firstActive; i < layers.length; i ++) {
-        var nodes = layers[i].node.querySelectorAll("g");
-        for (var j = 0; j < nodes.length; j ++) {
-            var g = nodes[j];
-            var pageId = g.getAttributeNS(PencilNamespaces.p, "RelatedPage");
-            if (!pageId) continue;
-            var target = Pencil.controller.findPageById(pageId);
-            if (!target) continue;
-
-            var r = g.getBoundingClientRect();
-            if (r.width <= 0 || r.height <= 0) continue;
-
-            hotspots.push({
-                shapeId: g.getAttribute("id"),
-                target: target,
-                background: layers[i].page != this.currentPage,
-                x: (r.left - svgRect.left) / this.scale,
-                y: (r.top - svgRect.top) / this.scale,
-                w: r.width / this.scale,
-                h: r.height / this.scale
-            });
-        }
-    }
-
-    hotspots.forEach(function (hotspot) {
+    this.hotspots.forEach(function (hotspot) {
         var rect = document.createElementNS(PencilNamespaces.svg, "rect");
         rect.setAttribute("rx", "4");
-        rect.setAttribute("background", hotspot.background);
+        rect.setAttribute("background", hotspot.source != this.currentPage);
         rect.addEventListener("mouseenter", this.showHotspotLabel.bind(this, hotspot), false);
         rect.addEventListener("mouseleave", this.hideHotspotLabel.bind(this), false);
         this.hotspotSvg.appendChild(rect);
         hotspot.node = rect;
     }, this);
 
-    this.hotspots = hotspots;
-    this.linksButton.disabled = hotspots.length == 0;
+    this.linksButton.disabled = this.hotspots.length == 0;
     this.layoutHotspots();
 
     if (this.pageVisitPending) {
@@ -534,14 +442,15 @@ PrototypePreviewPane.prototype.flashHotspots = function () {
 
 PrototypePreviewPane.prototype.layout = function () {
     var m = 2 * PrototypePreviewPane.STAGE_MARGIN;
+    var size = this.rendered.size;
     this.scale = this.fit
-            ? Math.min(1, (this.stage.clientWidth - m) / this.pageSize.w, (this.stage.clientHeight - m) / this.pageSize.h)
+            ? Math.min(1, (this.stage.clientWidth - m) / size.w, (this.stage.clientHeight - m) / size.h)
             : 1;
 
-    var w = Math.round(this.pageSize.w * this.scale);
-    var h = Math.round(this.pageSize.h * this.scale);
-    this.svg.setAttribute("width", w);
-    this.svg.setAttribute("height", h);
+    var w = Math.round(size.w * this.scale);
+    var h = Math.round(size.h * this.scale);
+    this.rendered.svg.setAttribute("width", w);
+    this.rendered.svg.setAttribute("height", h);
     this.sheet.style.width = w + "px";
     this.sheet.style.height = h + "px";
     this.stage.setAttribute("fit", this.fit);
