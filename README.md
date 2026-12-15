@@ -153,6 +153,7 @@ cd pencil
 git checkout development
 npm install
 npm start              # or: npm run start:dev  (dev tools on)
+                       # or: npm run start:debug  (dev tools on, remote debugging on port 9222)
 ```
 
 To build packages, run `npm run dist:linux`, `npm run dist:win32` or `npm run dist:osx`. The output goes to `dist/`.
