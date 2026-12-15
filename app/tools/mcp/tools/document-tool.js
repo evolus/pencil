@@ -1143,6 +1143,7 @@ function CreatePageTool() {
             background: z.string().optional().describe("Canvas background color (hex '#ffffff', '#1e293b', rgb) or 'transparent'."),
             backgroundPageId: z.string().optional().describe("UUID of an existing page to use as master background template."),
             parentPageId: z.string().optional().describe("UUID of an existing parent page to nest this page under in document hierarchy."),
+            copyBackgroundLinks: z.boolean().optional().describe("Whether the links of the background page are also clickable on this page, in the in-app prototype preview and the Clickable Prototype export (the Page Properties 'Copy background links' option). Requires a background page."),
             switchActive: z.boolean().optional().default(true).describe("Whether to immediately switch canvas focus to this newly created page (default: true).")
         }
     );
@@ -1210,6 +1211,9 @@ CreatePageTool.prototype.execute = async function (args, context) {
 
     var backgroundPageId = args.backgroundPageId || null;
     var parentPageId = args.parentPageId || null;
+    if (args.copyBackgroundLinks && !backgroundPageId) {
+        throw new Error("copyBackgroundLinks requires backgroundPageId.");
+    }
 
     var options = {
         name: resolvedTitle,
@@ -1219,7 +1223,7 @@ CreatePageTool.prototype.execute = async function (args, context) {
         backgroundColor: backgroundColor,
         note: "",
         parentPageId: parentPageId,
-        copyBackgroundLinks: false,
+        copyBackgroundLinks: args.copyBackgroundLinks === true,
         activateAfterCreate: false
     };
 
@@ -1279,6 +1283,8 @@ CreatePageTool.prototype.execute = async function (args, context) {
                         index: pageIdx,
                         width: page.width,
                         height: page.height,
+                        backgroundPageId: page.backgroundPageId || null,
+                        copyBackgroundLinks: page.copyBackgroundLinks || false,
                         isCurrent: isCurrent
                     }
                 }, null, 2)
@@ -1305,7 +1311,8 @@ function UpdatePageTool() {
             height: z.number().int().positive().optional().describe("New canvas height in pixels."),
             background: z.string().optional().describe("New canvas background color (hex, rgb) or 'transparent'."),
             backgroundPageId: z.string().optional().describe("UUID of master background page to link (or empty string/null to detach)."),
-            parentPageId: z.string().optional().describe("UUID of parent page to nest under (or empty string/null to unparent).")
+            parentPageId: z.string().optional().describe("UUID of parent page to nest under (or empty string/null to unparent)."),
+            copyBackgroundLinks: z.boolean().optional().describe("Whether the links of the background page are also clickable on this page, in the in-app prototype preview and the Clickable Prototype export (the Page Properties 'Copy background links' option). Requires a background page; detaching the background page turns it off.")
         }
     );
 }
@@ -1370,6 +1377,14 @@ UpdatePageTool.prototype.execute = async function (args, context) {
         }
     }
 
+    var newCopyBackgroundLinks = newBgPageId ? Boolean(targetPage.copyBackgroundLinks) : false;
+    if (args.copyBackgroundLinks !== undefined) {
+        if (args.copyBackgroundLinks && !newBgPageId) {
+            throw new Error("copyBackgroundLinks requires a background page. Set backgroundPageId too.");
+        }
+        newCopyBackgroundLinks = args.copyBackgroundLinks;
+    }
+
     var newParentPageId = targetPage.parentPageId;
     if (args.parentPageId !== undefined) {
         if (args.parentPageId === "" || args.parentPageId === null || args.parentPageId === "null" || args.parentPageId === "none") {
@@ -1390,7 +1405,7 @@ UpdatePageTool.prototype.execute = async function (args, context) {
             backgroundColor: newBgColor,
             backgroundPageId: newBgPageId,
             parentPageId: newParentPageId,
-            copyBackgroundLinks: targetPage.copyBackgroundLinks || false
+            copyBackgroundLinks: newCopyBackgroundLinks
         });
     } else {
         targetPage.name = newTitle;
@@ -1399,6 +1414,7 @@ UpdatePageTool.prototype.execute = async function (args, context) {
         targetPage.backgroundColor = newBgColor;
         targetPage.backgroundPageId = newBgPageId;
         targetPage.parentPageId = newParentPageId;
+        targetPage.copyBackgroundLinks = newCopyBackgroundLinks;
         if (targetPage.canvas && typeof targetPage.canvas.setSize === "function") {
             targetPage.canvas.setSize(newWidth, newHeight);
         }
@@ -1430,6 +1446,7 @@ UpdatePageTool.prototype.execute = async function (args, context) {
                         height: targetPage.height,
                         backgroundColor: bgOutput,
                         backgroundPageId: targetPage.backgroundPageId || null,
+                        copyBackgroundLinks: targetPage.copyBackgroundLinks || false,
                         parentPageId: targetPage.parentPageId || null,
                         isCurrent: Boolean(controller && controller.activePage && (controller.activePage === targetPage || controller.activePage.id === targetPage.id))
                     }
