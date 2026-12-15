@@ -23,6 +23,12 @@ function getController(appPane) {
     return null;
 }
 
+// A shape measures its text with getBBox(), which returns 0 on a hidden canvas,
+// so a page must be shown before its shapes are inserted or updated.
+function showTargetPage(appPane, target) {
+    if (getController(appPane).activePage !== target.page) appPane.activatePage(target.page);
+}
+
 function parseMatrix(transformStr) {
     var m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
     if (!transformStr || typeof transformStr !== "string") return m;
@@ -529,6 +535,7 @@ module.exports = {
     parseBoxDimension: parseBoxDimension,
     findElementById: findElementById,
     resolveTargetPageAndCanvas: resolveTargetPageAndCanvas,
+    showTargetPage: showTargetPage,
     readPageLink: readPageLink,
     extractShapesFromDom: extractShapesFromDom,
     extractPageShapes: extractPageShapes,
