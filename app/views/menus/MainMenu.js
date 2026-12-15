@@ -10,6 +10,10 @@ __extend(Menu, MainMenu);
 MainMenu.prototype.getTemplatePath = function () {
     return this.getTemplatePrefix() + "menus/Menu.xhtml";
 };
+MainMenu.prototype.beforeRunItem = function (item) {
+    var pane = ApplicationPane._instance;
+    if (pane.isPrototypePreviewOpen() && !item.keepsPrototypePreview) pane.closePrototypePreview();
+};
 MainMenu.prototype.shouldCloseOnBlur = function(event) {
     var thiz = this;
 
@@ -212,6 +216,21 @@ MainMenu.prototype.setup = function () {
             new DocumentDiagTools.checkMissingResources();
         }
     }));
+
+    developerToolSubItems.push({
+        key: "previewPrototypeDev",
+        label: "Preview Prototype (dev)",
+        keepsPrototypePreview: true,
+        isAvailable: function () { return Pencil.controller.doc && Pencil.controller.doc.pages.length > 0; },
+        run: function () {
+            var pane = ApplicationPane._instance;
+            if (pane.isPrototypePreviewOpen()) {
+                pane.closePrototypePreview();
+            } else {
+                pane.openPrototypePreview();
+            }
+        }
+    });
 
 
     developerToolSubItems.push(Menu.SEPARATOR);

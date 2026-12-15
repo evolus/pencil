@@ -1,0 +1,144 @@
+<vbox>
+    <style>
+        body .widget_PrototypePreviewPane {
+            position: absolute;
+            top: 0px;
+            left: 0px;
+            right: 0px;
+            bottom: 0px;
+            z-index: 2;
+            background: darken(@app_bg, 10%);
+        }
+
+        body @toolbar {
+            flex: 1 1 auto;
+            align-items: center;
+            justify-content: flex-end;
+        }
+        body @toolbar > * + * {
+            margin-left: 1em;
+        }
+
+        @stage {
+            flex: 1 1 auto;
+            min-width: 0px;
+            min-height: 0px;
+            overflow: auto;
+            position: relative;
+            outline: none;
+            box-shadow: inset 0px 0px 1ex rgba(0, 0, 0, 0.3);
+        }
+        @stage[fit='true'] {
+            overflow: hidden;
+        }
+        @sheetBox {
+            flex: 0 0 auto;
+            margin: auto;
+            padding: 24px;
+        }
+        @sheet {
+            position: relative;
+            background: #FFF;
+            border: solid 1px #AAA;
+            box-shadow: 0px 0px 5px 2px rgba(0, 0, 0, 0.2);
+        }
+        @frame {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: none;
+            pointer-events: none;
+        }
+        @hotspotLayer {
+            position: absolute;
+            top: 0px;
+            left: 0px;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        @hotspotLayer > svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+        @hotspotLayer rect {
+            pointer-events: all;
+            cursor: pointer;
+            fill: transparent;
+            stroke: none;
+        }
+        @hotspotLayer rect:hover,
+        @stage[show-links='true'] @hotspotLayer rect,
+        @stage[flash='true'] @hotspotLayer rect {
+            fill: fade(@selected_bg, 10%);
+            stroke: @selected_bg;
+            stroke-width: 2px;
+        }
+        @stage[show-links='true'] @hotspotLayer rect[background='true']:not(:hover),
+        @stage[flash='true'] @hotspotLayer rect[background='true']:not(:hover) {
+            stroke-dasharray: 4 3;
+        }
+        @hotspotLabel {
+            display: none;
+            position: absolute;
+            z-index: 1;
+            align-items: center;
+            padding: 0.3em 0.7em 0.3em 0.5em;
+            white-space: nowrap;
+            background: lighten(@app_bg, 5%);
+            border: solid 1px @popup_border;
+            border-radius: 3px;
+            box-shadow: 0em 0.15ex 0.7em rgba(0, 0, 0, 0.3);
+            transform: translateY(-50%);
+            pointer-events: none;
+        }
+        @hotspotLabel[visible='true'] {
+            display: flex;
+        }
+        @hotspotLabel > i {
+            @iconify();
+            font-size: 1.2em;
+            margin-right: 0.4em;
+            color: @selected_bg;
+        }
+        @errorMessage {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            max-width: 80%;
+            padding: 1em 1.5em;
+            background: #FFF;
+            border: solid 1px @popup_border;
+            box-shadow: 0px 0px 5px 2px rgba(0, 0, 0, 0.2);
+            color: #B00020;
+            white-space: pre-wrap;
+        }
+        @stage[render-error='true'] @errorMessage {
+            display: block;
+        }
+    </style>
+    <hbox anon-id="toolbar">
+        <hbox class="ButtonGroup">
+            <button anon-id="fitButton" mode="icon" title="Fit (F)"><i>fit_screen</i></button>
+            <button anon-id="actualSizeButton" mode="icon" title="Actual size (F)"><i>aspect_ratio</i></button>
+        </hbox>
+        <hbox class="ButtonGroup">
+            <button anon-id="closeButton" title="Close (Esc)"><i>close</i><span>Close</span></button>
+        </hbox>
+    </hbox>
+    <hbox anon-id="stage" tabindex="-1">
+        <div anon-id="sheetBox">
+            <div anon-id="sheet">
+                <iframe anon-id="frame"></iframe>
+                <div anon-id="hotspotLayer"><svg xmlns="http://www.w3.org/2000/svg"></svg></div>
+                <div anon-id="hotspotLabel"><i>arrow_forward</i><span anon-id="hotspotLabelText"></span></div>
+            </div>
+        </div>
+        <div anon-id="errorMessage"></div>
+    </hbox>
+    <vbox anon-id="flow"></vbox>
+</vbox>

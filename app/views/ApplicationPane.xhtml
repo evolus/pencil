@@ -295,6 +295,24 @@
                 padding:0.2em;
             }
         }
+        @prototypePreviewPane,
+        @previewToolbarContainer {
+            display: none;
+        }
+        @mainArea[preview-mode='true'] @prototypePreviewPane,
+        @mainArea[preview-mode='true'] @previewToolbarContainer {
+            display: flex;
+        }
+        @mainArea[preview-mode='true'] @editorToolbarBox {
+            display: none;
+        }
+        @mainArea[preview-mode='true'] @leftSidePane,
+        @mainArea[preview-mode='true'] @documentContainer,
+        @mainArea[preview-mode='true'] @rightSidePane,
+        @mainArea[preview-mode='true'] > #agentStatusPillHost {
+            visibility: hidden;
+        }
+
         body[no-cursor],
         body[no-cursor] * {
             cursor: none;
@@ -322,7 +340,7 @@
                     <strong>PENCIL</strong>
                 </div>
             </hbox>
-            <vbox flex="1">
+            <vbox flex="1" anon-id="editorToolbarBox">
                 <ui:ScrollableView anon-id="toolBarSrollView" flex="1">
                     <hbox anon-id="toolbarContainer">
                         <ui:FileToolbar label="" />
@@ -337,6 +355,7 @@
                     </hbox>
                 </ui:ScrollableView>
             </vbox>
+            <hbox flex="1" anon-id="previewToolbarContainer"></hbox>
         </hbox>
         <hbox flex="1" style="overflow: hidden; position: relative; " anon-id="contentSection">
             <ui:CollapseablePanel orient="horizontal" name="left_pane" anon-id="leftSidePane" controls-location="top">
@@ -353,6 +372,7 @@
             <ui:CollapseablePanel orient="horizontal" name="right_pane" anon-id="rightSidePane" float="true" controls-location="top">
                 <ui:SharedPropertyEditor anon-id="sharedPropertyEditor" />
             </ui:CollapseablePanel>
+            <ui:PrototypePreviewPane anon-id="prototypePreviewPane" />
         </hbox>
     </vbox>
 </hbox>

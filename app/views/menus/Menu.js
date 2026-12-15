@@ -12,6 +12,7 @@ function Menu() {
             if (event.target != checkbox) {
                 checkbox.checked = !checkbox.checked;
             }
+            thiz.beforeRunItem(item);
             if (item.handleAction) {
                 item.handleAction(checkbox.checked);
             } else if (item.run) {
@@ -24,6 +25,7 @@ function Menu() {
                 if (iconNode) {
                     thiz.openSubMenu(itemNode);
                 } else {
+                    thiz.beforeRunItem(item);
                     item.run();
                     if (thiz.currentSubMenu) {
                         thiz.currentSubMenu.closeUpward();
@@ -34,6 +36,7 @@ function Menu() {
                 thiz.openSubMenu(itemNode);
             }
         } else {
+            thiz.beforeRunItem(item);
             if (item.handleAction) {
                 item.handleAction(event);
             } else if (item.run) {
@@ -46,6 +49,10 @@ function Menu() {
     this.bind("mouseover", this.handleMouseIn, this.popupContainer);
 }
 __extend(Popup, Menu);
+
+Menu.prototype.beforeRunItem = function (item) {
+    if (this._parent) this._parent.beforeRunItem(item);
+};
 
 Menu.prototype.hideCurrentSubMenu = function () {
     if (this.currentItemNodeWithSubMenu) {

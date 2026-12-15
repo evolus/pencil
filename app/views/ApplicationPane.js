@@ -91,6 +91,9 @@ function ApplicationPane() {
 
     this.pageListView.setController(this.controller);
 
+    this.prototypePreviewPane.applicationPane = this;
+    this.previewToolbarContainer.appendChild(this.prototypePreviewPane.toolbar);
+
     //preventing drag and drop
 
     document.addEventListener('dragover', function (event) {
@@ -417,6 +420,28 @@ ApplicationPane.prototype.toggleLeftPane = function () {
     } else {
         this.leftSidePane.openLast();
     }
+};
+
+ApplicationPane.prototype.isPrototypePreviewOpen = function () {
+    return this.prototypePreviewPane.isOpen();
+};
+ApplicationPane.prototype.openPrototypePreview = function (page) {
+    var doc = this.controller.doc;
+    if (!doc) throw new Error("Prototype preview requires an open document.");
+    page = page || this.controller.activePage;
+    if (doc.pages.indexOf(page) < 0) throw new Error("Prototype preview: page is not in the open document: " + page);
+
+    this.mainArea.setAttribute("preview-mode", "true");
+    this.prototypePreviewPane.open(page);
+};
+ApplicationPane.prototype.closePrototypePreview = function (options) {
+    var shownPage = this.prototypePreviewPane.currentPage;
+    this.prototypePreviewPane.close();
+    this.mainArea.removeAttribute("preview-mode");
+    this.toolBarSrollView.invalidate();
+
+    if (options && options.editShownPage) this.activatePage(shownPage);
+    if (Pencil.activeCanvas) Pencil.activeCanvas.focus();
 };
 
 ApplicationPane.prototype.setContentVisible = function (visible) {
