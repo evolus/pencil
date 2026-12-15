@@ -22,9 +22,7 @@ function PrototypePreviewPane() {
     this.resizeListener = this.layout.bind(this);
     this.keyListener = this.handleKeyDown.bind(this);
 
-    this.bind("click", function () { this.setFit(true); }, this.fitButton);
-    this.bind("click", function () { this.setFit(false); }, this.actualSizeButton);
-    this.bind("click", function () { this.applicationPane.closePrototypePreview(); }, this.closeButton);
+    this.setupToolbar();
     this.bind("click", this.handleStageClick, this.stage);
 }
 __extend(BaseTemplatedWidget, PrototypePreviewPane);
@@ -49,10 +47,56 @@ PrototypePreviewPane.KEY_MAP = [
     {keyCode: DOM_VK_PAGE_DOWN, run: function () { this.navigateBy(1); }},
     {keyCode: DOM_VK_HOME, run: function () { this.restart(); }},
     {keyCode: DOM_VK_F, run: function () { this.setFit(!this.fit); }},
-    {keyCode: DOM_VK_H, run: function () { this.setShowLinks(!this.showLinks); }}
+    {keyCode: DOM_VK_H, run: function () { this.toggleLinks(); }}
 ];
 
 Config.PROTOTYPE_PREVIEW_FIT = Config.define("prototypePreview.fit", true);
+
+PrototypePreviewPane.prototype.setupToolbar = function () {
+    this.bind("click", this.back, this.backButton);
+    this.bind("click", function () { this.navigateBy(-1); }, this.previousPageButton);
+    this.bind("click", function () { this.navigateBy(1); }, this.nextPageButton);
+    this.bind("click", function () { this.setFit(true); }, this.fitButton);
+    this.bind("click", function () { this.setFit(false); }, this.actualSizeButton);
+    this.bind("click", this.toggleLinks, this.linksButton);
+    this.bind("click", function () { this.applicationPane.closePrototypePreview({editShownPage: true}); }, this.editPageButton);
+    this.bind("click", function () { this.applicationPane.closePrototypePreview(); }, this.closeButton);
+
+    this.pageCombo.renderer = function (page, forButtonDisplay) {
+        if (forButtonDisplay) {
+            return Dom.newDOMElement({
+                _name: "hbox",
+                "class": "PageName",
+                _children: [{_name: "i", _text: "description"}, {_name: "span", _text: page.name}]
+            });
+        }
+        var depth = 0;
+        for (var p = page.parentPage; p; p = p.parentPage) depth ++;
+        return Dom.newDOMElement({_name: "span", _text: page.name, style: "padding-left: " + (depth * 2) + "em;"});
+    };
+    this.bind("p:ItemSelected", function () { this.navigateTo(this.pageCombo.getSelectedItem()); }, this.pageCombo);
+
+    // A disabled or hidden button drops the focus to the body; the stage needs it for the scroll keys.
+    this.bind("click", function (event) {
+        var inCombo = Dom.findUpward(event.target, function (n) { return n == this.pageCombo.node(); }.bind(this));
+        if (this.isOpen() && !inCombo) this.stage.focus();
+    }, this.toolbar);
+    this.bind("p:PopupClosed", function () {
+        if (this.isOpen()) this.stage.focus();
+    }, this.toolbar);
+};
+
+PrototypePreviewPane.prototype.updatePageControls = function () {
+    var order = this.getPageOrder();
+    this.pageCombo.setItems(order);
+    this.pageCombo.selectItem(this.currentPage);
+    this.pageCombo.node().setAttribute("title", this.currentPage.name);
+    this.pageCounter.textContent = (order.indexOf(this.currentPage) + 1) + " / " + order.length;
+
+    this.backButton.disabled = !this.canGoBack();
+    this.previousPageButton.disabled = !this.getAdjacentPage(-1);
+    this.nextPageButton.disabled = !this.getAdjacentPage(1);
+};
 
 PrototypePreviewPane.prototype.isOpen = function () {
     return this.document != null;
@@ -78,6 +122,8 @@ PrototypePreviewPane.prototype.open = function (startPage) {
 };
 
 PrototypePreviewPane.prototype.close = function () {
+    if (this.pageCombo.popup.isVisible()) this.pageCombo.popup.close();
+
     PrototypePreviewPane.WATCHED_EVENTS.forEach(function (name) {
         document.documentElement.removeEventListener(name, this.refreshListener, false);
     }, this);
@@ -160,6 +206,11 @@ PrototypePreviewPane.prototype.setFit = function (fit) {
 PrototypePreviewPane.prototype.setShowLinks = function (show) {
     this.showLinks = show;
     this.stage.setAttribute("show-links", show);
+    this.linksButton.setAttribute("checked", show);
+};
+
+PrototypePreviewPane.prototype.toggleLinks = function () {
+    if (this.hotspots.length > 0) this.setShowLinks(!this.showLinks);
 };
 
 PrototypePreviewPane.prototype.handleKeyDown = function (event) {
@@ -200,6 +251,8 @@ PrototypePreviewPane.prototype.getBackgroundChain = function (page) {
 
 PrototypePreviewPane.prototype.render = function (keepScroll) {
     var page = this.currentPage;
+    this.updatePageControls();
+
     var scrollLeft = this.stage.scrollLeft;
     var scrollTop = this.stage.scrollTop;
 
@@ -254,7 +307,10 @@ PrototypePreviewPane.prototype.render = function (keepScroll) {
     this.stage.scrollLeft = keepScroll ? scrollLeft : 0;
     this.stage.scrollTop = keepScroll ? scrollTop : 0;
 
-    if (error) return;
+    if (error) {
+        this.linksButton.disabled = true;
+        return;
+    }
 
     // Text boxes have their final size only once the frame fonts are loaded.
     doc.fonts.ready.then(function () {
@@ -305,6 +361,7 @@ PrototypePreviewPane.prototype.collectHotspots = function () {
     }, this);
 
     this.hotspots = hotspots;
+    this.linksButton.disabled = hotspots.length == 0;
     this.layoutHotspots();
 };
 
@@ -376,6 +433,9 @@ PrototypePreviewPane.prototype.layout = function () {
     this.sheet.style.width = w + "px";
     this.sheet.style.height = h + "px";
     this.stage.setAttribute("fit", this.fit);
+    this.fitButton.setAttribute("checked", this.fit);
+    this.actualSizeButton.setAttribute("checked", !this.fit);
+    this.zoomGroup.setAttribute("label", Math.round(this.scale * 100) + "%");
     this.layoutHotspots();
 };
 

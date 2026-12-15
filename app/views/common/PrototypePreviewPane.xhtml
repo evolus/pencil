@@ -13,10 +13,52 @@
         body @toolbar {
             flex: 1 1 auto;
             align-items: center;
-            justify-content: flex-end;
+            min-width: 0px;
+        }
+        body @toolbar > * {
+            margin-top: @toolbar_gap;
         }
         body @toolbar > * + * {
-            margin-left: 1em;
+            margin-left: 1.6em;
+        }
+        body @pageGroup {
+            flex: 0 1 17.6em;
+            min-width: 6em;
+        }
+        body @pageCombo {
+            flex: 1 1 auto;
+            min-width: 0px;
+        }
+        body @pageCombo .PageName {
+            align-items: center;
+        }
+        body @pageCombo .PageName > i {
+            @iconify();
+            font-size: 1.4em;
+            margin-right: 0.35em;
+            opacity: 0.7;
+        }
+        body @pageCombo .PageName > span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        body @toolbar > @pageCounter {
+            margin-left: 0.8em;
+            min-width: 3.4em;
+            line-height: 2.4em;
+            color: rgba(0, 0, 0, 0.5);
+        }
+        body @exitGroup {
+            margin-left: auto;
+            margin-right: 0.9em;
+        }
+        body @exitGroup > button > i + span {
+            margin-left: 0.35em;
+        }
+        body @exitGroup .KeyHint {
+            margin-left: 1.2em;
+            font-size: 0.9em;
+            opacity: 0.35;
         }
 
         @stage {
@@ -122,12 +164,25 @@
         }
     </style>
     <hbox anon-id="toolbar">
-        <hbox class="ButtonGroup">
-            <button anon-id="fitButton" mode="icon" title="Fit (F)"><i>fit_screen</i></button>
-            <button anon-id="actualSizeButton" mode="icon" title="Actual size (F)"><i>aspect_ratio</i></button>
+        <hbox class="ButtonGroup" label="Navigate">
+            <button anon-id="backButton" mode="icon" title="Back   Backspace"><i>arrow_back</i></button>
+            <button anon-id="previousPageButton" mode="icon" title="Previous page   Left"><i>chevron_left</i></button>
+            <button anon-id="nextPageButton" mode="icon" title="Next page   Right"><i>chevron_right</i></button>
         </hbox>
-        <hbox class="ButtonGroup">
-            <button anon-id="closeButton" title="Close (Esc)"><i>close</i><span>Close</span></button>
+        <hbox class="ButtonGroup" anon-id="pageGroup" label="Page">
+            <ui:ComboManager anon-id="pageCombo"/>
+        </hbox>
+        <hbox anon-id="pageCounter" label=""></hbox>
+        <hbox class="ButtonGroup" anon-id="zoomGroup" label="100%">
+            <button anon-id="fitButton" mode="icon" title="Fit   F"><i>fit_screen</i></button>
+            <button anon-id="actualSizeButton" mode="icon" title="Actual size   F"><i>aspect_ratio</i></button>
+        </hbox>
+        <hbox class="ButtonGroup" label="Links">
+            <button anon-id="linksButton" mode="icon" title="Links   H"><i>ads_click</i></button>
+        </hbox>
+        <hbox class="ButtonGroup" anon-id="exitGroup" label="">
+            <button anon-id="editPageButton" title="Edit Page"><i>edit</i><span>Edit Page</span></button>
+            <button anon-id="closeButton" title="Close   Esc"><i>close</i><span>Close</span><span class="KeyHint">Esc</span></button>
         </hbox>
     </hbox>
     <hbox anon-id="stage" tabindex="-1">

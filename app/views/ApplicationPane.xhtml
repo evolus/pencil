@@ -189,10 +189,12 @@
             margin-left: @toolbar_gap;
             margin-top: @toolbar_gap;
         }
-        @toolbarContainer *[label] {
+        @toolbarContainer *[label],
+        @previewToolbarContainer *[label] {
             position: relative;
         }
-        @toolbarContainer *[label]:after {
+        @toolbarContainer *[label]:after,
+        @previewToolbarContainer *[label]:after {
             display: block;
             content: attr(label);
             position: absolute;
@@ -205,19 +207,23 @@
             font-size: 0.8em;
             text-transform: uppercase;
         }
-        @toolbarContainer *[label]:hover:after {
+        @toolbarContainer *[label]:hover:after,
+        @previewToolbarContainer *[label]:hover:after {
             color: darken(@app_bg, 45%);
         }
-        @toolbarContainer *[label] {
+        @toolbarContainer *[label],
+        @previewToolbarContainer *[label] {
             padding-top: 1em;
             padding-bottom: 0.8em;
         }
 
-        body[compact-layout='true'] @toolbarContainer *[label] {
+        body[compact-layout='true'] @toolbarContainer *[label],
+        body[compact-layout='true'] @previewToolbarContainer *[label] {
             padding-top: 0.1em;
             padding-bottom: 0.1em;
         }
-        body[compact-layout='true'] @toolbarContainer *[label]:after {
+        body[compact-layout='true'] @toolbarContainer *[label]:after,
+        body[compact-layout='true'] @previewToolbarContainer *[label]:after {
             display: none;
         }
 
@@ -281,13 +287,15 @@
             @appName {
                 margin-left: 0.2em !important;
             }
-            @toolbarContainer *[label]:after {
+            @toolbarContainer *[label]:after,
+            @previewToolbarContainer *[label]:after {
                 display:none;
             }
             @contentHeader {
                 padding: 0px;
             }
-            @toolbarContainer *[label] {
+            @toolbarContainer *[label],
+            @previewToolbarContainer *[label] {
                 padding:0px;
                 padding-bottom:0.4em;
             }
