@@ -53,6 +53,7 @@ function ApplicationPane() {
 
     this.bind("p:PageInfoChanged", function (event) {
         this.pageListView.handlePageInfoChangedEvent(event);
+        this.prototypePreviewPane.handlePageInfoChangedEvent(event);
     });
     this.bind("p:ControllerStatusChanged", function (event) {
         this.invalidateUIForControllerStatus();

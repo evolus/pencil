@@ -16,6 +16,10 @@ function PrototypePreviewPane() {
     this.scale = 1;
     this.refreshTimer = null;
     this.flashTimer = null;
+    this.flowViews = [];
+    this.hint = null;
+    this.hintIsForPage = false;
+    this.pageVisitPending = false;
     this.hotspotSvg = this.hotspotLayer.querySelector("svg");
 
     this.refreshListener = this.scheduleRefresh.bind(this);
@@ -23,6 +27,7 @@ function PrototypePreviewPane() {
     this.keyListener = this.handleKeyDown.bind(this);
 
     this.setupToolbar();
+    this.setupFlow();
     this.bind("click", this.handleStageClick, this.stage);
 }
 __extend(BaseTemplatedWidget, PrototypePreviewPane);
@@ -34,6 +39,9 @@ PrototypePreviewPane.SVG_LINE_HEIGHT = 1.428;
 PrototypePreviewPane.HOTSPOT_OUTSET = 3;
 PrototypePreviewPane.LABEL_GAP = 6;
 PrototypePreviewPane.FLASH_DURATION = 700;
+PrototypePreviewPane.HINT_DURATION = 4000;
+PrototypePreviewPane.TRAIL_LENGTH = 6;
+PrototypePreviewPane.linkHintShown = false;
 PrototypePreviewPane.sharedUtil = require("./pencil-core/common/shared-util");
 
 PrototypePreviewPane.KEY_MAP = [
@@ -51,6 +59,7 @@ PrototypePreviewPane.KEY_MAP = [
 ];
 
 Config.PROTOTYPE_PREVIEW_FIT = Config.define("prototypePreview.fit", true);
+Config.PROTOTYPE_PREVIEW_FLOW_VISIBLE = Config.define("prototypePreview.flowVisible", true);
 
 PrototypePreviewPane.prototype.setupToolbar = function () {
     this.bind("click", this.back, this.backButton);
@@ -86,6 +95,95 @@ PrototypePreviewPane.prototype.setupToolbar = function () {
     }, this.toolbar);
 };
 
+PrototypePreviewPane.prototype.setupFlow = function () {
+    this.bind("click", this.restart, this.restartButton);
+    this.bind("click", function () {
+        Config.set(Config.PROTOTYPE_PREVIEW_FLOW_VISIBLE, !Config.get(Config.PROTOTYPE_PREVIEW_FLOW_VISIBLE));
+        this.invalidateFlowVisibility();
+    }, this.flowToggleButton);
+    this.bind("click", function (event) {
+        var view = this.flowViews.find(function (v) { return v.node().contains(event.target); });
+        if (view) this.navigateTo(view.page);
+    }, this.flowThumbnailContainer);
+    this.bind("click", function () { this.stage.focus(); }, this.flow);
+};
+
+PrototypePreviewPane.prototype.invalidateFlowVisibility = function () {
+    var visible = Config.get(Config.PROTOTYPE_PREVIEW_FLOW_VISIBLE);
+    this.flow.setAttribute("collapsed", !visible);
+    this.flowToggleIcon.textContent = visible ? "expand_more" : "expand_less";
+    this.flowToggleLabel.textContent = visible ? "Hide" : "Show";
+    if (visible) this.revealCurrentThumbnail();
+    this.layout();
+};
+
+PrototypePreviewPane.prototype.updateFlow = function (order) {
+    var views = this.flowViews;
+    var samePages = views.length == order.length && views.every(function (view, index) {
+        return view.page == order[index] && view.pageTitle.textContent == order[index].name;
+    });
+    if (!samePages) {
+        Dom.empty(this.flowThumbnailContainer);
+        this.flowViews = order.map(function (page) {
+            var view = new PageThumbnailView();
+            view.setPage(page);
+            this.flowThumbnailContainer.appendChild(view.node());
+            return view;
+        }, this);
+    }
+    this.flowViews.forEach(function (view) { view.selectPage(view.page == this.currentPage); }, this);
+    this.updateTrail();
+    this.revealCurrentThumbnail();
+};
+
+PrototypePreviewPane.prototype.updateTrail = function () {
+    var trail = this.history.concat(this.currentPage);
+    var shown = trail.slice(-PrototypePreviewPane.TRAIL_LENGTH);
+
+    Dom.empty(this.flowTrail);
+    var add = function (name, text, className) {
+        this.flowTrail.appendChild(Dom.newDOMElement({_name: name, _text: text, "class": className}));
+    }.bind(this);
+
+    if (shown.length < trail.length) add("span", "\u2026", "More");
+    shown.forEach(function (page, index) {
+        if (this.flowTrail.firstChild) add("i", "chevron_right", "Separator");
+        add("span", page.name, index == shown.length - 1 ? "Current" : "Visited");
+    }, this);
+};
+
+PrototypePreviewPane.prototype.revealCurrentThumbnail = function () {
+    var view = this.flowViews.find(function (v) { return v.page == this.currentPage; }, this);
+    var node = view.node();
+    this.flowThumbnails.invalidate();
+    this.flowThumbnails.ensuareVisible(node.offsetLeft, node.offsetLeft + node.offsetWidth);
+};
+
+PrototypePreviewPane.prototype.handlePageInfoChangedEvent = function (event) {
+    var view = this.flowViews.find(function (v) { return v.page == event.page; });
+    if (view) view.setPage(event.page);
+};
+
+PrototypePreviewPane.prototype.showHint = function (message, detail, isForPage) {
+    this.closeHint();
+    this.hint = NotificationPopup.showHint(this.stage, message, detail, PrototypePreviewPane.HINT_DURATION);
+    this.hintIsForPage = isForPage;
+};
+
+PrototypePreviewPane.prototype.closeHint = function () {
+    if (this.hint) this.hint.close();
+    this.hint = null;
+};
+
+PrototypePreviewPane.prototype.showVisitHint = function () {
+    if (this.hotspots.length == 0) {
+        this.showHint(this.currentPage.name + " has no links.", "Use the arrow keys or the page picker.", true);
+    } else if (!PrototypePreviewPane.linkHintShown) {
+        PrototypePreviewPane.linkHintShown = true;
+        this.showHint("Click a linked shape to follow its link.", "Press Esc to return to the editor.", false);
+    }
+};
+
 PrototypePreviewPane.prototype.updatePageControls = function () {
     var order = this.getPageOrder();
     this.pageCombo.setItems(order);
@@ -96,6 +194,8 @@ PrototypePreviewPane.prototype.updatePageControls = function () {
     this.backButton.disabled = !this.canGoBack();
     this.previousPageButton.disabled = !this.getAdjacentPage(-1);
     this.nextPageButton.disabled = !this.getAdjacentPage(1);
+
+    this.updateFlow(order);
 };
 
 PrototypePreviewPane.prototype.isOpen = function () {
@@ -118,6 +218,7 @@ PrototypePreviewPane.prototype.open = function (startPage) {
     window.addEventListener("keydown", this.keyListener, true);
 
     this.showPage(startPage);
+    this.invalidateFlowVisibility();
     this.stage.focus();
 };
 
@@ -134,6 +235,10 @@ PrototypePreviewPane.prototype.close = function () {
     window.clearTimeout(this.flashTimer);
     this.flashTimer = null;
     this.stage.removeAttribute("flash");
+    this.closeHint();
+    this.pageVisitPending = false;
+    this.flowViews = [];
+    Dom.empty(this.flowThumbnailContainer);
 
     Dom.empty(this.frame.contentDocument.body);
     this.clearHotspots();
@@ -148,6 +253,8 @@ PrototypePreviewPane.prototype.close = function () {
 
 PrototypePreviewPane.prototype.showPage = function (page) {
     this.currentPage = page;
+    this.pageVisitPending = true;
+    if (this.hintIsForPage) this.closeHint();
     this.render(false);
 };
 
@@ -363,6 +470,11 @@ PrototypePreviewPane.prototype.collectHotspots = function () {
     this.hotspots = hotspots;
     this.linksButton.disabled = hotspots.length == 0;
     this.layoutHotspots();
+
+    if (this.pageVisitPending) {
+        this.pageVisitPending = false;
+        this.showVisitHint();
+    }
 };
 
 PrototypePreviewPane.prototype.clearHotspots = function () {

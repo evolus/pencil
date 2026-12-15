@@ -162,6 +162,108 @@
         @stage[render-error='true'] @errorMessage {
             display: block;
         }
+
+        @flow {
+            flex: 0 0 auto;
+            min-width: 0px;
+            background: @app_bg;
+            border-top: solid 1px darken(@app_bg, 10%);
+        }
+        @flowHeader {
+            align-items: center;
+            min-height: 2.1em;
+            padding: 0em 1em;
+            white-space: nowrap;
+        }
+        body[compact-layout='true'] @flowHeader {
+            min-height: 1.8em;
+        }
+        @flowHeader > i {
+            @iconify();
+            font-size: 1.1em;
+            margin-right: 0.4em;
+            opacity: 0.7;
+        }
+        @flowTrail {
+            flex: 1 1 auto;
+            align-items: center;
+            min-width: 0px;
+            overflow: hidden;
+            margin: 0em 1em;
+            padding-left: 0.8em;
+            border-left: solid 1px darken(@app_bg, 15%);
+            font-size: 0.9em;
+            color: rgba(0, 0, 0, 0.6);
+        }
+        @flowTrail > span {
+            flex: 0 1 auto;
+            min-width: 0px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        @flowTrail > i {
+            @iconify();
+            flex: 0 0 auto;
+            margin: 0em 0.2em;
+        }
+        @flowTrail > .Current {
+            font-weight: bold;
+            color: @selected_bg;
+        }
+        @flowHeader > button {
+            height: auto;
+            line-height: 1.4em;
+            padding: 0em 0.5em;
+        }
+        @flowHeader > button:not(:hover) {
+            background: none;
+            border-color: transparent;
+        }
+        @flowHeader > button > i {
+            font-size: 1.1em;
+            margin-right: 0.3em;
+        }
+        @flowHeader > strong {
+            font-size: 0.9em;
+        }
+        @flowHeader > button > span {
+            font-size: 0.9em;
+            line-height: 1.555555556;
+        }
+        @flowThumbnails {
+            width: 100%;
+            background: #FFF;
+            box-shadow: inset 0px 0px 0.3em rgba(0, 0, 0, 0.2);
+        }
+        @flow[collapsed='true'] @flowThumbnails {
+            display: none;
+        }
+        @flowThumbnailContainer {
+            padding: 0.9em 1.4em;
+        }
+        body[compact-layout='true'] @flowThumbnailContainer {
+            padding: 0.5em 1em;
+        }
+        @flowThumbnailContainer > .widget_PageThumbnailView {
+            opacity: 1;
+            cursor: pointer;
+        }
+        @flowThumbnailContainer > .widget_PageThumbnailView + .widget_PageThumbnailView {
+            margin-left: 1.1em;
+        }
+        @flowThumbnailContainer > .widget_PageThumbnailView > hbox:first-child {
+            height: 4.5em;
+        }
+        @flowThumbnailContainer > .widget_PageThumbnailView > hbox:last-child > span {
+            white-space: nowrap;
+        }
+        @flowThumbnailContainer > .widget_PageThumbnailView > hbox:last-child > span[selected='true'] {
+            font-weight: bold;
+            color: @selected_bg;
+        }
+        @flowThumbnailContainer > .widget_PageThumbnailView > hbox:last-child > button {
+            display: none;
+        }
     </style>
     <hbox anon-id="toolbar">
         <hbox class="ButtonGroup" label="Navigate">
@@ -195,5 +297,16 @@
         </div>
         <div anon-id="errorMessage"></div>
     </hbox>
-    <vbox anon-id="flow"></vbox>
+    <vbox anon-id="flow">
+        <hbox anon-id="flowHeader">
+            <i>account_tree</i>
+            <strong>Prototype flow</strong>
+            <hbox anon-id="flowTrail"></hbox>
+            <button anon-id="restartButton" title="Restart   Home"><i>restart_alt</i><span>Restart</span></button>
+            <button anon-id="flowToggleButton"><i anon-id="flowToggleIcon">expand_more</i><span anon-id="flowToggleLabel">Hide</span></button>
+        </hbox>
+        <ui:ScrollableView anon-id="flowThumbnails">
+            <hbox anon-id="flowThumbnailContainer"></hbox>
+        </ui:ScrollableView>
+    </vbox>
 </vbox>

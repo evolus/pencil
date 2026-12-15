@@ -99,3 +99,29 @@ NotificationPopup.show = function (message, actionTitle, actionHandler, secondar
 
     NotificationPopup.queueHandler.submit(task);
 };
+
+/* Returns a handle whose close() also drops the hint when it is still waiting in the queue. */
+NotificationPopup.showHint = function (anchor, message, detail, duration) {
+    var popup = null;
+    var closed = false;
+    var close = function () {
+        if (closed) return;
+        closed = true;
+        if (popup) popup.close();
+    };
+
+    NotificationPopup.queueHandler.submit(function (__callback) {
+        if (closed) {
+            __callback();
+            return;
+        }
+        popup = new NotificationPopup();
+        popup.onHide = __callback;
+        popup.setup(message);
+        popup.messagePane.appendChild(Dom.newDOMElement({_name: "div", "class": "Detail", _text: detail}));
+        popup.show(anchor, "right-inside", "top-inside", 20, 20);
+        window.setTimeout(close, duration);
+    });
+
+    return {close: close};
+};
