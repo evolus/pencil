@@ -2516,6 +2516,11 @@ Canvas.prototype.setMemento = function (memento) {
 
     if (this.width != width || this.height != height) {
         this.setSizeImpl_(width, height);
+        // The stencil test canvas has no page.
+        if (this.page) {
+            this.page.width = width;
+            this.page.height = height;
+        }
     }
 
     this._sayContentModified();

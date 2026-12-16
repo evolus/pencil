@@ -236,6 +236,7 @@ Controller.prototype.duplicatePage = function (pageIn, onDone) {
         newPage.canvas.drawingLayer.appendChild(newPage.canvas.ownerDocument.importNode(node, true));
         Dom.renewId(node);
     }
+    newPage.canvas.careTaker.reset();
 
     if (this.activePage && this.activePage.id != page.id) {
         this.swapOut(page);
@@ -764,11 +765,18 @@ Controller.prototype.swapIn = function (page, canvas) {
             canvas.drawingLayer.appendChild(c);
         }
     }
-    canvas.careTaker.reset();
     if (page.careTakerTempFile) {
         canvas.careTaker.loadState(page.careTakerTempFile.name);
         page.careTakerTempFile.removeCallback();
         page.careTakerTempFile = null;
+
+        var size = canvas.careTaker.getCurrentSize();
+        canvas.width = size.width;
+        canvas.height = size.height;
+    } else {
+        canvas.width = page.width;
+        canvas.height = page.height;
+        canvas.careTaker.reset();
     }
 
     var canvasState = {"scrollTop": page.scrollTop ? page.scrollTop : 0, "scrollLeft": page.scrollLeft ? page.scrollLeft : 0, "zoom": page.zoom ? page.zoom : 1};
@@ -776,8 +784,6 @@ Controller.prototype.swapIn = function (page, canvas) {
 
     page.canvas = canvas;
     canvas.page = page;
-    canvas.setSize(page.width, page.height);
-
 
     if (!page.invalidatedAfterLoad) {
         this.invalidatePageContent(page, function () {
@@ -809,7 +815,12 @@ Controller.prototype.activatePage = function (page) {
 
     this.ensurePageCanvasBackground(page);
 
-    page.canvas.setSize(page.width, page.height);
+    // The size differs only when the page was resized while it was not shown.
+    if (page.canvas.width != page.width || page.canvas.height != page.height) {
+        page.canvas.setSize(page.width, page.height);
+    } else {
+        page.canvas.snappingHelper.rebuildSnappingGuide();
+    }
     page.lastUsed = new Date();
     this.activePage = page;
     page.canvas._sayTargetChanged();

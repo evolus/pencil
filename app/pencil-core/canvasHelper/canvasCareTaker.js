@@ -54,6 +54,10 @@ CanvasCareTaker.prototype.redo = function () {
     this.canvas.setMemento(memento);
     this.canvas.snappingHelper.rebuildSnappingGuide();
 };
+CanvasCareTaker.prototype.getCurrentSize = function () {
+    var metadata = this.mementos[this.index].metadata;
+    return {width: parseInt(metadata.width, 10), height: parseInt(metadata.height, 10)};
+};
 CanvasCareTaker.prototype.getCurrentAction = function() {
     if (this.canUndo()) {
         return this.mementos[this.index].action;
