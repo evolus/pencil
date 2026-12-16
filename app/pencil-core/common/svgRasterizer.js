@@ -1,5 +1,6 @@
 function Rasterizer(controller) {
     this.controller = controller;
+    this.generatingTaskQueue = new QueueHandler(100);
     this.getBackend().init();
 };
 Rasterizer.prototype.getImageDataFromUrl = function (url, callback) {
@@ -339,13 +340,15 @@ Rasterizer.prototype.getPageBitmapFileWithScale = function (page, scale, configu
 
 
 Rasterizer.prototype.postBitmapGeneratingTask = function (page, scale, configuredFilePath, callback) {
-    if (!this.generatingTaskQueue) this.generatingTaskQueue = new QueueHandler(100);
     this.generatingTaskQueue.submit(function (__callback) {
         this.getPageBitmapFileWithScale(page, scale, configuredFilePath, function (filePath) {
-            if (callback) callback(filePath);
             __callback();
+            if (callback) callback(filePath);
         })
     }.bind(this));
+};
+Rasterizer.prototype.cancelBitmapGeneratingTasks = function () {
+    this.generatingTaskQueue.clear();
 };
 Rasterizer.prototype.rasterizePageToFile = function (page, filePath, callback, scale, parseLinks, options) {
     this.rasterizePageToUrl(page, function (data) {

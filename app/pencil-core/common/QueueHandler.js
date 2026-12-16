@@ -1,29 +1,36 @@
 function QueueHandler(delay) {
     this.delay = delay || 0;
     this.tasks = [];
+    this.running = false;
 }
 QueueHandler.prototype.submit = function (task) {
     this.tasks.push(task);
 
-    if (this.tasks.length == 1) this.start();
+    if (!this.running) this.runNext();
 };
 
-QueueHandler.prototype.start = function () {
-    var thiz = this;
-    var next = function() {
-        if (thiz.tasks.length <= 0) return;
-        let task = thiz.tasks[0];
-        task(function () {
-            thiz.tasks.shift();
-            if (thiz.delay) {
-                setTimeout(next, thiz.delay)
-            } else {
-                next();
-            }
-        });
+QueueHandler.prototype.clear = function () {
+    this.tasks = [];
+};
+
+QueueHandler.prototype.runNext = function () {
+    this.running = this.tasks.length > 0;
+    if (!this.running) return;
+
+    const task = this.tasks.shift();
+    let finished = false;
+    const finish = () => {
+        if (finished) return;
+        finished = true;
+        setTimeout(() => this.runNext(), this.delay);
     };
 
-    next();
+    try {
+        task(finish);
+    } catch (e) {
+        finish();
+        throw e;
+    }
 };
 
 module.exports = QueueHandler;

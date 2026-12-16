@@ -522,7 +522,7 @@ PageListView.prototype.invalidateExpandedState = function() {
 PageListView.prototype.handlePageInfoChangedEvent = function (event) {
     if (!event || !event.page) return;
     for (var i in this.views) {
-        if (this.views[i].page.id == event.page.id) {
+        if (this.views[i].page == event.page) {
             this.views[i].setPage(event.page);
             return;
         }

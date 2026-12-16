@@ -2,6 +2,7 @@ function Controller(canvasPool, applicationPane) {
     this.canvasPool = canvasPool;
     this.applicationPane = applicationPane;
     this.activePageLoading = false;
+    this.pendingThumbnailerMap = {};
     this._modified = false;
     Object.defineProperty(this, "modified", {
         get: function () {
@@ -1456,18 +1457,21 @@ Controller.prototype.reorderSiblingPages = function (orderedPages) {
     this.sayDocumentChanged();
 };
 Controller.prototype.scheduleUpdatePageThumbnail = function (page) {
-    if (!this.pendingThumbnailerMap) this.pendingThumbnailerMap = {};
     var pending = this.pendingThumbnailerMap[page.id];
     if (pending) {
         window.clearTimeout(pending);
     }
 
     this.pendingThumbnailerMap[page.id] = window.setTimeout(function () {
-        this.updatePageThumbnail(page, function () {
-            this.pendingThumbnailerMap[page.id] = null;
-        }.bind(this));
+        this.pendingThumbnailerMap[page.id] = null;
+        this.updatePageThumbnail(page);
     }.bind(this), 2000);
 
+};
+Controller.prototype.cancelPendingThumbnails = function () {
+    Object.values(this.pendingThumbnailerMap).forEach((pending) => window.clearTimeout(pending));
+    this.pendingThumbnailerMap = {};
+    this.applicationPane.rasterizer.cancelBitmapGeneratingTasks();
 };
 
 Controller.prototype.invalidateBitmapFilePath = function (page, invalidatedIds) {
