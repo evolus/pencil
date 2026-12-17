@@ -2525,6 +2525,9 @@ Canvas.prototype.run = function (job, targetObject, actionName, args) {
     }
     if (this._runDepth > 0) return;
 
+    // Undo, or a connector added later, would make the cached connections wrong.
+    Connector.finishInvalidation();
+
     this._saveMemento(actionName);
     if (Pencil.controller && !Pencil.controller.activePageLoading) this._sayContentModified();
 

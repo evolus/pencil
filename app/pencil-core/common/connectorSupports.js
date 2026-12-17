@@ -17,6 +17,14 @@ Connector.prepareInvalidation = function (canvas) {
         var def = CollectionManager.shapeDefinition.locateDefinition(defId);
         if (!def) return;
         
+        var handleProps = [];
+        for (var group of def.propertyGroups) {
+            for (var prop of group.properties) {
+                if (prop.type == Handle) handleProps.push(prop);
+            }
+        }
+        if (handleProps.length == 0) return;
+
         var shape = canvas.createControllerFor(node);
         
         var cache = {
@@ -24,29 +32,24 @@ Connector.prepareInvalidation = function (canvas) {
             connectedHandles: []
         };
 
-        for (var i = 0; i < def.propertyGroups.length; i ++) {
-            for (var j = 0; j < def.propertyGroups[i].properties.length; j ++) {
-                var prop = def.propertyGroups[i].properties[j];
-                if (prop.type != Handle) continue;
-                
-                var handle = shape.getProperty(prop.name);
-                if (!handle.meta ||
-                    !handle.meta.connectedShapeId ||
-                    !handle.meta.connectedOutletId) continue;
+        for (var prop of handleProps) {
+            var handle = shape.getProperty(prop.name);
+            if (!handle.meta ||
+                !handle.meta.connectedShapeId ||
+                !handle.meta.connectedOutletId) continue;
 
-                var incomings = Connector.incomingMap[handle.meta.connectedShapeId];
-                if (!incomings) {
-                    incomings = [];
-                    Connector.incomingMap[handle.meta.connectedShapeId] = incomings;
-                }
-                
-                incomings.push(node.id);
-                
-                cache.connectedHandles.push({
-                    prop: prop,
-                    handle: handle
-                });
+            var incomings = Connector.incomingMap[handle.meta.connectedShapeId];
+            if (!incomings) {
+                incomings = [];
+                Connector.incomingMap[handle.meta.connectedShapeId] = incomings;
             }
+            
+            incomings.push(node.id);
+            
+            cache.connectedHandles.push({
+                prop: prop,
+                handle: handle
+            });
         }
         
         Connector.caches.push(cache);
@@ -77,6 +80,8 @@ Connector.invalidateInboundConnections = function (canvas, shape) {
 Connector.invalidateInboundConnectionsForShapeTarget = function (target) {
     Connector.prepareInvalidationIfNeeded(target.canvas);
     
+    // setProperty() below clears the cache when it is not called inside Canvas.run().
+    var cacheMap = Connector.cacheMap;
     var incomings = Connector.incomingMap[target.svg.id];
     if (!incomings || incomings.length == 0) return;
 
@@ -93,7 +98,7 @@ Connector.invalidateInboundConnectionsForShapeTarget = function (target) {
     }
     
     for (var id of incomings) {
-        var cache = Connector.cacheMap[id];
+        var cache = cacheMap[id];
         var source = cache.shape;
         
         for (var i = 0; i < cache.connectedHandles.length; i ++) {
