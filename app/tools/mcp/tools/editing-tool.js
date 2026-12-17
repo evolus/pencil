@@ -1200,6 +1200,7 @@ AlignShapesTool.prototype.execute = async function (args, context) {
 
     var appPane = canvasHelper.getApplicationPane();
     var target = canvasHelper.resolveTargetPageAndCanvas(appPane, args.pageId, args.pageIndex);
+    canvasHelper.showTargetPage(appPane, target);
     var canvas = target.canvas;
 
     var resolution = canvasHelper.resolveTargetsForShapeIds(canvas, shapeIds);
@@ -1351,6 +1352,7 @@ DistributeShapesTool.prototype.execute = async function (args, context) {
 
     var appPane = canvasHelper.getApplicationPane();
     var target = canvasHelper.resolveTargetPageAndCanvas(appPane, args.pageId, args.pageIndex);
+    canvasHelper.showTargetPage(appPane, target);
     var canvas = target.canvas;
 
     var resolution = canvasHelper.resolveTargetsForShapeIds(canvas, shapeIds);
@@ -1451,6 +1453,7 @@ MoveShapesTool.prototype.execute = async function (args, context) {
 
     var appPane = canvasHelper.getApplicationPane();
     var pageTarget = canvasHelper.resolveTargetPageAndCanvas(appPane, args.pageId, args.pageIndex);
+    canvasHelper.showTargetPage(appPane, pageTarget);
     var canvas = pageTarget.canvas;
 
     var resolution = canvasHelper.resolveTargetsForShapeIds(canvas, shapeIds);
@@ -1514,6 +1517,7 @@ ShiftLayoutTool.prototype.execute = async function (args, context) {
 
     var appPane = canvasHelper.getApplicationPane();
     var target = canvasHelper.resolveTargetPageAndCanvas(appPane, args.pageId, args.pageIndex);
+    canvasHelper.showTargetPage(appPane, target);
     var canvas = target.canvas;
 
     /*

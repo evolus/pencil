@@ -23,8 +23,8 @@ function getController(appPane) {
     return null;
 }
 
-// A shape measures its text with getBBox(), which returns 0 on a hidden canvas,
-// so a page must be shown before its shapes are inserted or updated.
+// Nothing can be measured on a hidden canvas: text, bounds and connector positions are
+// 0 or wrong, so a page must be shown before its shapes are inserted, updated or moved.
 function showTargetPage(appPane, target) {
     if (getController(appPane).activePage !== target.page) appPane.activatePage(target.page);
 }

@@ -1027,18 +1027,7 @@ Canvas.prototype.handleMouseUp = function (event) {
                 setter : null
             });
 
-            this.run(function () {
-                Connector.prepareInvalidation(this);
-
-                if (this.currentController.invalidateOutboundConnections) {
-                    this.currentController.invalidateOutboundConnections();
-                }
-                if (this.currentController.invalidateInboundConnections) {
-                    this.currentController.invalidateInboundConnections();
-                }
-
-                Connector.finishInvalidation();
-            }, this, Util.getMessage("action.move.shape"));
+            this.run(this._updateConnections, this, Util.getMessage("action.move.shape"));
         }
     }
 
@@ -1438,15 +1427,7 @@ Canvas.prototype.handleKeyPress = function (event) {
             // this.currentController.moveBy(dx, dy);
             this.currentController.moveBy(dx, dy, false, true);
 
-            Connector.prepareInvalidation(this);
-            if (this.currentController.invalidateOutboundConnections) {
-                this.currentController.invalidateOutboundConnections();
-            }
-            if (this.currentController.invalidateInboundConnections) {
-                this.currentController.invalidateInboundConnections();
-            }
-            Connector.finishInvalidation();
-
+            this._updateConnections();
         }, this, Util.getMessage("action.move.shape"));
 
         if (this.currentController.constructor == TargetSet) {
@@ -2553,7 +2534,16 @@ Canvas.prototype.run = function (job, targetObject, actionName, args) {
     }
 };
 Canvas.prototype.runOnSelection = function (methodName, actionName) {
-    this.run(this.currentController[methodName], this.currentController, actionName);
+    this.run(function () {
+        this.currentController[methodName]();
+        this._updateConnections();
+    }, this, actionName);
+};
+Canvas.prototype._updateConnections = function () {
+    Connector.prepareInvalidation(this);
+    this.currentController.invalidateOutboundConnections();
+    this.currentController.invalidateInboundConnections();
+    Connector.finishInvalidation();
 };
 Canvas.prototype.getCanvasState = function () {
     var state = {

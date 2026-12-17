@@ -186,10 +186,12 @@ function storeAttachments(canvas, requests) {
  * that moves, resizes or attaches shapes calls this once at the end. prepareInvalidation
  * rebuilds the incoming-connection cache from the stored meta, and finishInvalidation
  * drops it, including a stale cache left behind by Shape.setProperty, which only builds
- * it when missing.
+ * it when missing. Undo is paused because every connector end is set with setProperty,
+ * which would save a step of its own.
  */
 function rerouteConnections(canvas, targets) {
     if (targets.length === 0) return;
+    canvas.careTaker.pause();
     Connector.prepareInvalidation(canvas);
     try {
         targets.forEach(function (t) {
@@ -198,6 +200,7 @@ function rerouteConnections(canvas, targets) {
         });
     } finally {
         Connector.finishInvalidation(canvas);
+        canvas.careTaker.resume();
     }
 }
 
