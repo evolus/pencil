@@ -319,7 +319,7 @@ ConnectorUtil.generateStandarOutlets = function (shape, classes) {
     	if (shape.svg) {
         	var box = shape.svg.getBBox();
         	return [
-                new Outlet("top-left", classes ? classes : "Bounding", box.x, box.y + box.y),
+                new Outlet("top-left", classes ? classes : "Bounding", box.x, box.y),
                 new Outlet("top-center", classes ? classes : "Bounding", box.width / 2 + box.x, 0 + box.y),
                 new Outlet("top-right", classes ? classes : "Bounding", box.width + box.x, 0 + box.y),
                 new Outlet("middle-left", classes ? classes : "Bounding", 0 + box.x, box.height / 2 + box.y),

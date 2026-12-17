@@ -15,6 +15,8 @@ var z = require("zod").z;
 var BaseTool = require("./base-tool.js").BaseTool;
 var iconSynonyms = require("./icon-synonyms.js");
 var validatePropertyValueFormat = require("./editing-validator.js").validatePropertyValueFormat;
+var connectorHelper = require("./connector-helper.js");
+var canvasHelper = require("./canvas-helper.js");
 
 // =============================================================================
 // Helper Functions for Shortcuts & Usage Guidelines
@@ -416,6 +418,10 @@ function formatShapeProperties(shapeDef, collection) {
             props[propName].displayName = prop.displayName;
         }
 
+        if (typeName === "Handle" && prop.meta.connectTo) {
+            props[propName].connectable = true;
+        }
+
         var enumInfo = extractEnumOptions(prop);
         if (enumInfo) {
             props[propName].values = enumInfo.values;
@@ -497,6 +503,18 @@ GetShapeDefinitionTool.prototype.execute = async function (args, context) {
 
     var guidelines = extractUsageGuidelines(shapeDef, targetCol);
 
+    /*
+     * Outlets need a canvas to build the detached instance on, taken from the active page
+     * like the canvas tools do (Pencil.activeCanvas is only set by a canvas focus event, so
+     * it can be null with a document open). The catalog is also read with no document
+     * open, and outlets are left out then.
+     */
+    var appPane = canvasHelper.getApplicationPane();
+    var controller = canvasHelper.getController(appPane);
+    var outlets = (controller && controller.doc)
+        ? connectorHelper.defaultOutletIds(canvasHelper.resolveTargetPageAndCanvas(appPane).canvas, shapeDef)
+        : undefined;
+
     return {
         content: [
             {
@@ -508,6 +526,7 @@ GetShapeDefinitionTool.prototype.execute = async function (args, context) {
                     description: shapeDef.description || "",
                     instructions: shapeDef.instructions || "",
                     properties: formatShapeProperties(shapeDef, targetCol),
+                    outlets: outlets,
                     usageGuidelines: guidelines
                 }, null, 2)
             }

@@ -207,13 +207,18 @@ Represents an interactive on-canvas drag control point or corner rounding contro
 * **Usage in UI Blueprints:**
   * Used for property `radius` on buttons, inputs, and rectangles to set corner rounding: `"6,0"` gives a 6px corner radius.
   * Used for tip/pointer offsets on callouts, tooltips, or dividers.
+  * Used for connector ends (`startPin`, `endPin` of `Evolus.Common:arrow`) and flowchart output pins (`outputPin1`..`outputPin6`).
+* **Attachment Form (connectable handles only):** a Handle declared with `p:connectTo` in its stencil (connector ends, flowchart output pins, balloon pins) also accepts, in `insert_shapes` and `update_shapes` element properties, an object `{ "attachTo": "<shape id>", "outlet": "<outlet id>" }`. The handle is attached to that outlet of the target shape and follows it when the shape moves or resizes, like a handle snapped in the desktop. `outlet` is optional (nearest outlet to the other end of the line). In `insert_shapes`, `attachTo` may be the client `id` of another element in the same call. Not accepted in `styles`, `defaults` or collection settings. Setting an `"x,y"` string detaches the handle. Reading tools keep the `"x,y"` string in `properties` and report the attachment in the shape's `attachments` map.
 * **Valid Examples:**
   * `"6,0"` (6px corner radius)
   * `"8,0"` (8px corner radius)
   * `"0,0"` (Sharp square corners)
+  * `{ "attachTo": "login", "outlet": "middle-right" }` (connector end attached to the right side of element `login`)
+  * `{ "attachTo": "c562de39-..." }` (attached to the nearest outlet of an existing shape)
 * **Invalid Examples:**
   * `"6px,0px"` *(units forbidden)*
-  * `{"x": 6, "y": 0}` *(must be string)*
+  * `{"x": 6, "y": 0}` *(positions must be strings; objects are only the attachment form)*
+  * `{ "attachTo": "login" }` on `radius` *(the handle has no `p:connectTo`, so it cannot be attached)*
 
 ---
 
