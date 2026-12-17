@@ -126,7 +126,7 @@ SnappingHelper.prototype.rebuildSnappingGuide = function () {
     };
     this.snappingGuide[uid] = snap;
 
-    this.sortData();
+    this.invalidateData();
 };
 SnappingHelper.prototype.updateSnappingGuide = function (controller, remove) {
     if (!this.isSnappingEnabled()) return;
@@ -143,33 +143,43 @@ SnappingHelper.prototype.updateSnappingGuide = function (controller, remove) {
         }
     }
     if (dirty) {
-        this.sortData();
+        this.invalidateData();
     }
 };
 SnappingHelper.prototype.onControllerSnapshot = function (controller) {
     this.lastSnappingGuideSnapshot = (controller && controller.getSnappingGuide) ? controller.getSnappingGuide() : null;
 };
-SnappingHelper.prototype.sortData = function () {
-    var x = [];
-    var y = [];
-    for (var id in this.snappingGuide) {
-        var g = this.snappingGuide[id];
-        x = x.concat(g.vertical);
-        y = y.concat(g.horizontal);
-    }
-    this.lastXData = this.sort(x);
-    this.lastYData = this.sort(y);
+SnappingHelper.prototype.invalidateData = function () {
+    this.lastXData = null;
+    this.lastYData = null;
 
     this.snappedX = false;
     this.snappedY = false;
+};
+SnappingHelper.prototype.getXData = function () {
+    if (!this.lastXData) this.lastXData = this.collectSortedData("vertical");
+    return this.lastXData;
+};
+SnappingHelper.prototype.getYData = function () {
+    if (!this.lastYData) this.lastYData = this.collectSortedData("horizontal");
+    return this.lastYData;
+};
+SnappingHelper.prototype.collectSortedData = function (direction) {
+    var data = [];
+    for (var id in this.snappingGuide) {
+        data.push(...this.snappingGuide[id][direction]);
+    }
+    return data.sort(function (a, b) {
+        return a.pos - b.pos;
+    });
 };
 SnappingHelper.prototype.applySnapping = function (dx, dy, controller) {
     if (!this.isSnappingEnabled()) return null;
     if (!this.lastSnappingGuideSnapshot) return null;
     var currentControllerId = controller.id;
 
-    var xsnap = this.applySnappingValue(dx, this.lastSnappingGuideSnapshot.vertical, this.lastXData, controller);
-    var ysnap = this.applySnappingValue(dy, this.lastSnappingGuideSnapshot.horizontal, this.lastYData, controller);
+    var xsnap = this.applySnappingValue(dx, this.lastSnappingGuideSnapshot.vertical, this.getXData(), controller);
+    var ysnap = this.applySnappingValue(dy, this.lastSnappingGuideSnapshot.horizontal, this.getYData(), controller);
 
     this.drawSnaps(xsnap, ysnap);
 
@@ -251,26 +261,6 @@ SnappingHelper.prototype.applySnappingValue = function (d, controllerPositions, 
     }
 };
 
-SnappingHelper.prototype.sort = function(d) {
-    // var d2 = [];
-    // var positions = [];
-    // d.forEach(function (v) {
-    //     if (positions.indexOf(v.pos) >= 0) return;
-    //     d2.push(v);
-    //     positions.push(v.pos);
-    // });
-    // d = d2;
-    for (var i = 0; i < d.length - 1; i++) {
-        for (var j = i + 1; j < d.length; j++) {
-            if (d[j].pos < d[i].pos) {
-                var k = d[j];
-                d[j] = d[i];
-                d[i] = k;
-            }
-        }
-    }
-    return d;
-};
 SnappingHelper.prototype.allowSnapping = function (v, x) {
     if (x.applyTo) {
         for (var i = 0; i < x.applyTo.length; i++) {

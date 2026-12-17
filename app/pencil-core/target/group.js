@@ -112,12 +112,7 @@ Group.prototype.getMetadata = function (name) {
 //new imple for geometry editing
 
 Group.prototype.moveBy = function (dx, dy, targetSet, moving) {
-    var matrix = this.svg.ownerSVGElement.createSVGTransform().matrix;
-    matrix = matrix.translate(dx, dy);
-    var ctm = this.svg.getTransformToElement(this.svg.parentNode);
-
-    matrix = matrix.multiply(ctm);
-    Svg.ensureCTM(this.svg, matrix);
+    Svg.translateNode(this.svg, dx, dy);
 
     //if (Config.get("docking.enabled")) {
     //   this.dockingManager.handleMoveBy(dx, dy, targetSet, moving);
