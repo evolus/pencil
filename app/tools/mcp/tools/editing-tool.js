@@ -248,128 +248,134 @@ UpdateShapesTool.prototype.execute = async function (args, context) {
         throw new Error("Validation failed for update_shapes (" + propertyErrors.length + " error" + (propertyErrors.length > 1 ? "s" : "") + "), no shapes were changed:\n" + propertyErrors.map(function (e) { return "  - " + e; }).join("\n"));
     }
 
-    for (var rIdx = 0; rIdx < resolvedTargets.length; rIdx++) {
-        var update = resolvedTargets[rIdx].update;
-        var targetShapeId = resolvedTargets[rIdx].shapeId;
-        var svgNode = resolvedTargets[rIdx].svgNode;
-        var shape = resolvedTargets[rIdx].shape;
-        // 1. Update properties
-        if (update.properties && typeof update.properties === "object") {
-            for (var propName in update.properties) {
-                if (!update.properties.hasOwnProperty(propName)) continue;
-                var rawVal = update.properties[propName];
+    canvas.careTaker.pause();
+    try {
+        for (var rIdx = 0; rIdx < resolvedTargets.length; rIdx++) {
+            var update = resolvedTargets[rIdx].update;
+            var targetShapeId = resolvedTargets[rIdx].shapeId;
+            var svgNode = resolvedTargets[rIdx].svgNode;
+            var shape = resolvedTargets[rIdx].shape;
+            // 1. Update properties
+            if (update.properties && typeof update.properties === "object") {
+                for (var propName in update.properties) {
+                    if (!update.properties.hasOwnProperty(propName)) continue;
+                    var rawVal = update.properties[propName];
 
-                if (shape.def && typeof shape.def.getProperty === "function") {
-                    var pdef = shape.def.getProperty(propName);
-                    if (pdef && pdef.type && typeof pdef.type.fromString === "function") {
-                        var parsedVal = pdef.type.fromString(String(rawVal));
+                    if (shape.def && typeof shape.def.getProperty === "function") {
+                        var pdef = shape.def.getProperty(propName);
+                        if (pdef && pdef.type && typeof pdef.type.fromString === "function") {
+                            var parsedVal = pdef.type.fromString(String(rawVal));
 
-                        if (pdef.type.performIntialProcessing) {
-                            let newVal = pdef.type.performIntialProcessing(parsedVal, shape.def);
-                            if (newVal) parsedVal = newVal;
+                            if (pdef.type.performIntialProcessing) {
+                                let newVal = pdef.type.performIntialProcessing(parsedVal, shape.def);
+                                if (newVal) parsedVal = newVal;
+                            }
+
+                            shape.setProperty(propName, parsedVal);
+                        } else if (typeof shape.setProperty === "function") {
+                            shape.setProperty(propName, rawVal);
                         }
-
-                        shape.setProperty(propName, parsedVal);
                     } else if (typeof shape.setProperty === "function") {
                         shape.setProperty(propName, rawVal);
                     }
-                } else if (typeof shape.setProperty === "function") {
-                    shape.setProperty(propName, rawVal);
                 }
             }
-        }
 
-        // 2. Update dimensions (w, h)
-        if (update.box) {
-            if (update.box.w !== undefined || update.box.h !== undefined) {
-                var curGeo = typeof shape.getGeometry === "function" ? shape.getGeometry() : null;
-                var curW = (curGeo && curGeo.dim && curGeo.dim.w) ? curGeo.dim.w : undefined;
-                var curH = (curGeo && curGeo.dim && curGeo.dim.h) ? curGeo.dim.h : undefined;
+            // 2. Update dimensions (w, h)
+            if (update.box) {
+                if (update.box.w !== undefined || update.box.h !== undefined) {
+                    var curGeo = typeof shape.getGeometry === "function" ? shape.getGeometry() : null;
+                    var curW = (curGeo && curGeo.dim && curGeo.dim.w) ? curGeo.dim.w : undefined;
+                    var curH = (curGeo && curGeo.dim && curGeo.dim.h) ? curGeo.dim.h : undefined;
 
-                if (curW === undefined || curH === undefined) {
-                    var curPropBox = typeof shape.getProperty === "function" ? shape.getProperty("box") : null;
-                    if (typeof curPropBox === "string") {
-                        curPropBox = Dimension.fromString(curPropBox);
+                    if (curW === undefined || curH === undefined) {
+                        var curPropBox = typeof shape.getProperty === "function" ? shape.getProperty("box") : null;
+                        if (typeof curPropBox === "string") {
+                            curPropBox = Dimension.fromString(curPropBox);
+                        }
+                        if (curPropBox) {
+                            if (curW === undefined) curW = curPropBox.w;
+                            if (curH === undefined) curH = curPropBox.h;
+                        }
                     }
-                    if (curPropBox) {
-                        if (curW === undefined) curW = curPropBox.w;
-                        if (curH === undefined) curH = curPropBox.h;
+
+                    var newW = update.box.w !== undefined ? Number(update.box.w) : curW;
+                    var newH = update.box.h !== undefined ? Number(update.box.h) : curH;
+
+                    if (newW !== undefined && newH !== undefined && !isNaN(newW) && !isNaN(newH) && newW > 0 && newH > 0) {
+                        if (typeof shape.scaleTo === "function") {
+                            shape.scaleTo(newW, newH);
+                        } else if (typeof Dimension !== "undefined" && typeof shape.setProperty === "function") {
+                            shape.setProperty("box", new Dimension(newW, newH));
+                        }
+                        geometryModified = true;
                     }
                 }
 
-                var newW = update.box.w !== undefined ? Number(update.box.w) : curW;
-                var newH = update.box.h !== undefined ? Number(update.box.h) : curH;
+                // 3. Update position (relative dx/dy or absolute x/y)
+                if (update.box.dx !== undefined || update.box.dy !== undefined || update.box.x !== undefined || update.box.y !== undefined) {
+                    var targetNode = (shape && shape.svg) || svgNode;
+                    var curTransform = targetNode.getAttribute("transform") || "";
+                    var curMatrix = canvasHelper.parseMatrix(curTransform);
 
-                if (newW !== undefined && newH !== undefined && !isNaN(newW) && !isNaN(newH) && newW > 0 && newH > 0) {
-                    if (typeof shape.scaleTo === "function") {
-                        shape.scaleTo(newW, newH);
-                    } else if (typeof Dimension !== "undefined" && typeof shape.setProperty === "function") {
-                        shape.setProperty("box", new Dimension(newW, newH));
+                    var finalX = curMatrix.e;
+                    var finalY = curMatrix.f;
+
+                    if (update.box.dx !== undefined || update.box.dy !== undefined) {
+                        finalX += (Number(update.box.dx) || 0);
+                        finalY += (Number(update.box.dy) || 0);
+                    } else {
+                        if (update.box.x !== undefined) finalX = Number(update.box.x);
+                        if (update.box.y !== undefined) finalY = Number(update.box.y);
+                    }
+
+                    if (typeof Svg !== "undefined" && typeof Svg.ensureCTM === "function") {
+                        Svg.ensureCTM(targetNode, { a: curMatrix.a, b: curMatrix.b, c: curMatrix.c, d: curMatrix.d, e: finalX, f: finalY });
+                    } else {
+                        targetNode.setAttribute("transform", "matrix(" + [curMatrix.a, curMatrix.b, curMatrix.c, curMatrix.d, finalX, finalY].join(",") + ")");
+                    }
+
+                    if (typeof shape.invalidateOutboundConnections === "function") {
+                        shape.invalidateOutboundConnections();
                     }
                     geometryModified = true;
                 }
             }
 
-            // 3. Update position (relative dx/dy or absolute x/y)
-            if (update.box.dx !== undefined || update.box.dy !== undefined || update.box.x !== undefined || update.box.y !== undefined) {
-                var targetNode = (shape && shape.svg) || svgNode;
-                var curTransform = targetNode.getAttribute("transform") || "";
-                var curMatrix = canvasHelper.parseMatrix(curTransform);
-
-                var finalX = curMatrix.e;
-                var finalY = curMatrix.f;
-
-                if (update.box.dx !== undefined || update.box.dy !== undefined) {
-                    finalX += (Number(update.box.dx) || 0);
-                    finalY += (Number(update.box.dy) || 0);
-                } else {
-                    if (update.box.x !== undefined) finalX = Number(update.box.x);
-                    if (update.box.y !== undefined) finalY = Number(update.box.y);
+            // 4. Update stacking order (zOrder)
+            if (update.zOrder) {
+                if (update.zOrder === "bringForward" && typeof shape.bringForward === "function") {
+                    shape.bringForward();
+                } else if (update.zOrder === "sendBackward" && typeof shape.sendBackward === "function") {
+                    shape.sendBackward();
+                } else if (update.zOrder === "bringToFront" && typeof shape.bringToFront === "function") {
+                    shape.bringToFront();
+                } else if (update.zOrder === "sendToBack" && typeof shape.sendToBack === "function") {
+                    shape.sendToBack();
                 }
-
-                if (typeof Svg !== "undefined" && typeof Svg.ensureCTM === "function") {
-                    Svg.ensureCTM(targetNode, { a: curMatrix.a, b: curMatrix.b, c: curMatrix.c, d: curMatrix.d, e: finalX, f: finalY });
-                } else {
-                    targetNode.setAttribute("transform", "matrix(" + [curMatrix.a, curMatrix.b, curMatrix.c, curMatrix.d, finalX, finalY].join(",") + ")");
-                }
-
-                if (typeof shape.invalidateOutboundConnections === "function") {
-                    shape.invalidateOutboundConnections();
-                }
-                geometryModified = true;
             }
-        }
 
-        // 4. Update stacking order (zOrder)
-        if (update.zOrder) {
-            if (update.zOrder === "bringForward" && typeof shape.bringForward === "function") {
-                shape.bringForward();
-            } else if (update.zOrder === "sendBackward" && typeof shape.sendBackward === "function") {
-                shape.sendBackward();
-            } else if (update.zOrder === "bringToFront" && typeof shape.bringToFront === "function") {
-                shape.bringToFront();
-            } else if (update.zOrder === "sendToBack" && typeof shape.sendToBack === "function") {
-                shape.sendToBack();
+            updated.push(targetShapeId);
+
+            var updatedBox = null;
+            if (shape && typeof shape.getBoundingRect === "function") {
+                try {
+                    var r = shape.getBoundingRect();
+                    if (r) updatedBox = { x: r.x, y: r.y, w: r.width, h: r.height };
+                } catch (e) {}
             }
+            updatedRecords.push({
+                id: targetShapeId,
+                box: updatedBox
+            });
         }
-
-        updated.push(targetShapeId);
-
-        var updatedBox = null;
-        if (shape && typeof shape.getBoundingRect === "function") {
-            try {
-                var r = shape.getBoundingRect();
-                if (r) updatedBox = { x: r.x, y: r.y, w: r.width, h: r.height };
-            } catch (e) {}
-        }
-        updatedRecords.push({
-            id: targetShapeId,
-            box: updatedBox
-        });
+    } finally {
+        canvas.careTaker.resume();
+        canvas._saveMemento("Update shapes via MCP");
     }
 
     /*
-     * Refresh canvas editors, notify modified state, and capture undo memento.
+     * Refresh canvas editors and notify modified state.
      * Note: Firing 'p:ShapeGeometryModified' triggers expensive connector re-routings
      * and listener cascades. It is strictly fired at most once per MCP tool call,
      * and only if at least one shape actually underwent a spatial or dimension transformation.
@@ -380,7 +386,6 @@ UpdateShapesTool.prototype.execute = async function (args, context) {
     if (typeof canvas.invalidateEditors === "function") canvas.invalidateEditors();
     if (typeof canvas._sayTargetChanged === "function") canvas._sayTargetChanged();
     if (typeof canvas._sayContentModified === "function") canvas._sayContentModified();
-    if (typeof canvas._saveMemento === "function") canvas._saveMemento("Update shapes via MCP");
 
     // Telemetry: broadcast updated shapes
     if (AgentFeedback && typeof AgentFeedback.notifyShapesUpdated === "function" && updated.length > 0) {

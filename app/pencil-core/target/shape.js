@@ -377,21 +377,25 @@ Shape.prototype.setProperty = function (name, value, nested, mask) {
         } catch (e) {
         }
     }
-    if (!nested) {
-        this._appliedTargets = [];
-        this.canvas.run( function () {
-            this.storeProperty(name, value);
-            this.applyBehaviorForProperty(name);
-        }, this, Util.getMessage("action.set.shape.properties"));
-        this._appliedTargets = [];
-    } else {
+    if (nested) {
         this.storeProperty(name, value);
         this.applyBehaviorForProperty(name);
+        Connector.invalidateInboundConnections(this.canvas, this.svg);
+        this.canvas.invalidateEditors();
+        return;
     }
-    Connector.invalidateInboundConnections(this.canvas, this.svg);
-    this.canvas.invalidateEditors();
-    if (!nested) {
-        Dom.emitEvent("p:ShapeGeometryModified", this.canvas, {setter: null});
+
+    this.canvas.run(function () {
+        this._appliedTargets = [];
+        this.canvas.run(function () {
+            this.storeProperty(name, value);
+            this.applyBehaviorForProperty(name);
+        }, this);
+        this._appliedTargets = [];
+
+        Connector.invalidateInboundConnections(this.canvas, this.svg);
+        this.canvas.invalidateEditors();
+
         let prop = this.def.getProperty(name);
         try {
             if (prop && (prop.type == PlainText || prop.type == RichText)) {
@@ -410,7 +414,8 @@ Shape.prototype.setProperty = function (name, value, nested, mask) {
         } catch (e) {
             console.error(e);
         }
-    }
+    }, this, Util.getMessage("action.set.shape.properties"));
+    Dom.emitEvent("p:ShapeGeometryModified", this.canvas, {setter: null});
 };
 Shape.prototype.getProperty = function (name) {
     var propNode = this.locatePropertyNode(name);

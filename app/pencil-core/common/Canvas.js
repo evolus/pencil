@@ -303,6 +303,8 @@ function Canvas(element, options, containerScrollPane) {
     }, true);
 
     this.careTaker = new CanvasCareTaker(this);
+    this._runDepth = 0;
+    this._editorRefreshPending = false;
 
     /*
      * this.dragObserver = { getSupportedFlavours : function () { var flavours =
@@ -1024,23 +1026,20 @@ Canvas.prototype.handleMouseUp = function (event) {
             Dom.emitEvent("p:ShapeGeometryModified", this.element, {
                 setter : null
             });
-        }
 
-        Connector.prepareInvalidation(this);
+            this.run(function () {
+                Connector.prepareInvalidation(this);
 
-        if (this.currentController.invalidateOutboundConnections) {
-            this.currentController.invalidateOutboundConnections();
-        }
-        if (this.currentController.invalidateInboundConnections) {
-            this.currentController.invalidateInboundConnections();
-        }
+                if (this.currentController.invalidateOutboundConnections) {
+                    this.currentController.invalidateOutboundConnections();
+                }
+                if (this.currentController.invalidateInboundConnections) {
+                    this.currentController.invalidateInboundConnections();
+                }
 
-        Connector.finishInvalidation();
-    }
-    if (this.controllerHeld && this.hasMoved) {
-        // just to save state
-        this.run(function () {
-        }, this, Util.getMessage("action.move.shape"));
+                Connector.finishInvalidation();
+            }, this, Util.getMessage("action.move.shape"));
+        }
     }
 
     this.removeAttributeNS(PencilNamespaces.p, "holding");
@@ -1137,16 +1136,16 @@ Canvas.prototype.handleMouseUp = function (event) {
                     && Pencil._painterSourceTarget.svg != this.currentController.svg) {
                 var currentTargetProperties = this.currentController
                         .getProperties();
-                for (var i = 0; i < this.painterPropertyMap.length; i++) {
-                    var name = this.painterPropertyMap[i];
-                    var p1 = Pencil._painterSourceProperties[name];
-                    var p2 = currentTargetProperties[name];
-                    if (p1 && p2) {
-                        this.currentController.setProperty(name,
-                                Pencil._painterSourceProperties[name]);
-                        this.invalidateEditors();
-                        this._sayTargetChanged();
-                    }
+                var names = this.painterPropertyMap.filter(function (name) {
+                    return Pencil._painterSourceProperties[name] && currentTargetProperties[name];
+                });
+                if (names.length > 0) {
+                    this.run(function () {
+                        for (var name of names) {
+                            this.currentController.setProperty(name, Pencil._painterSourceProperties[name]);
+                        }
+                    }, this, Util.getMessage("action.apply.properties.value"));
+                    this._sayTargetChanged();
                 }
                 return;
             }
@@ -1882,6 +1881,10 @@ Canvas.prototype.insertEditorContextMenuItem = function (menuItem) {
 
 };
 Canvas.prototype.invalidateEditors = function (source) {
+    if (this._runDepth > 0) {
+        this._editorRefreshPending = true;
+        return;
+    }
 
     for (editor in this.onScreenEditors) {
         var e = this.onScreenEditors[editor];
@@ -2526,17 +2529,31 @@ Canvas.prototype.setMemento = function (memento) {
     this._sayContentModified();
 
 };
+/*
+ * Jobs can be nested: only the outermost one saves an undo step, marks the
+ * document as modified and refreshes the editors.
+ */
 Canvas.prototype.run = function (job, targetObject, actionName, args) {
+    this._runDepth++;
     try {
-        // console.log();
         job.apply(targetObject, args);
     } catch (e) {
         Console.dumpError(e);
     } finally {
-        this._saveMemento(actionName);
-        if (Pencil.controller && !Pencil.controller.activePageLoading) this._sayContentModified();
+        this._runDepth--;
     }
+    if (this._runDepth > 0) return;
 
+    this._saveMemento(actionName);
+    if (Pencil.controller && !Pencil.controller.activePageLoading) this._sayContentModified();
+
+    if (this._editorRefreshPending) {
+        this._editorRefreshPending = false;
+        this.invalidateEditors();
+    }
+};
+Canvas.prototype.runOnSelection = function (methodName, actionName) {
+    this.run(this.currentController[methodName], this.currentController, actionName);
 };
 Canvas.prototype.getCanvasState = function () {
     var state = {

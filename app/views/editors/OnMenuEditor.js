@@ -33,6 +33,9 @@ OnMenuEditor.prototype.invalidate = function () {
 OnMenuEditor.prototype.dettach = function () {
     this.targetObject = null;
 };
+OnMenuEditor.prototype._linkToPage = function (pageId) {
+    this.canvas.run(this.targetObject.setMetadata, this.targetObject, Util.getMessage("action.link.to.page"), ["RelatedPage", pageId]);
+};
 OnMenuEditor.prototype.generateMenuItems = function () {
     if (!this.targetObject) return [];
     var definedGroups = this.targetObject.getPropertyGroups();
@@ -302,7 +305,7 @@ OnMenuEditor.prototype.generateMenuItems = function () {
                 },
                 handleAction: function () {
                     console.log("link to " + this.pageId);
-                    thiz.targetObject.setMetadata("RelatedPage", this.pageId ? this.pageId : "");
+                    thiz._linkToPage(this.pageId);
                 }
             };
             linkItem.subItems.push(item);
@@ -314,7 +317,7 @@ OnMenuEditor.prototype.generateMenuItems = function () {
                 return targetPageId ? false : true;
             },
             handleAction: function () {
-                thiz.targetObject.setMetadata("RelatedPage", "");
+                thiz._linkToPage("");
             }
         })
         items.push(linkItem);

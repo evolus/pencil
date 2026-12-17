@@ -76,9 +76,11 @@ Group.prototype.getPropertyGroups = function () {
     return [this.propertyGroup];
 };
 Group.prototype.setProperty = function (name, value, nested, mask) {
-    for (t in this.targets) {
-        this.targets[t].setProperty(name, value, nested, mask);
-    }
+    this.canvas.run(function () {
+        for (var target of this.targets) {
+            target.setProperty(name, value, nested, mask);
+        }
+    }, this, Util.getMessage("action.set.shape.properties"));
 };
 Group.prototype.getProperty = function (name) {
     if (name == "box") return null;
@@ -378,53 +380,30 @@ Group.prototype.deleteTarget = function () {
     this.svg.parentNode.removeChild(this.svg);
 };
 Group.prototype.bringForward = function () {
-    try {
-        var next = this.svg.nextSibling;
-        if (next) {
-            var parentNode = this.svg.parentNode;
-            parentNode.removeChild(this.svg);
-            var next2 = next.nextSibling;
-            if (next2) {
-                parentNode.insertBefore(this.svg, next2);
-            } else {
-                parentNode.appendChild(this.svg);
-            }
-            //this.dockingManager.invalidateChildTargets();
-        }
-    } catch (e) { alert(e); }
+    var next = this.svg.nextSibling;
+    if (!next) return;
+    this.canvas.run(function () {
+        this.svg.parentNode.insertBefore(this.svg, next.nextSibling);
+    }, this, Util.getMessage("action.bring.forward"));
 };
 Group.prototype.bringToFront = function () {
-    try {
-        var next = this.svg.nextSibling;
-        if (next) {
-            var parentNode = this.svg.parentNode;
-            parentNode.removeChild(this.svg);
-            parentNode.appendChild(this.svg);
-            //this.dockingManager.invalidateChildTargets();
-        }
-    } catch (e) { alert(e); }
+    if (!this.svg.nextSibling) return;
+    this.canvas.run(function () {
+        this.svg.parentNode.appendChild(this.svg);
+    }, this, Util.getMessage("action.bring.to.front"));
 };
 Group.prototype.sendBackward = function () {
-    try {
-        var previous = this.svg.previousSibling;
-        if (previous) {
-            var parentNode = this.svg.parentNode;
-            parentNode.removeChild(this.svg);
-            parentNode.insertBefore(this.svg, previous);
-            //this.dockingManager.invalidateChildTargets();
-        }
-    } catch (e) { alert(e); }
+    var previous = this.svg.previousSibling;
+    if (!previous) return;
+    this.canvas.run(function () {
+        this.svg.parentNode.insertBefore(this.svg, previous);
+    }, this, Util.getMessage("action.send.backward"));
 };
 Group.prototype.sendToBack = function () {
-    try {
-        var previous = this.svg.previousSibling;
-        if (previous) {
-            var parentNode = this.svg.parentNode;
-            parentNode.removeChild(this.svg);
-            parentNode.insertBefore(this.svg, parentNode.firstChild);
-            //this.dockingManager.invalidateChildTargets();
-        }
-    } catch (e) { alert(e); }
+    if (!this.svg.previousSibling) return;
+    this.canvas.run(function () {
+        this.svg.parentNode.insertBefore(this.svg, this.svg.parentNode.firstChild);
+    }, this, Util.getMessage("action.send.to.back"));
 };
 Group.prototype.getTextEditingInfo = function () {
     var info = null;
