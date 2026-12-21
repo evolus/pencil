@@ -295,21 +295,22 @@ SharedPropertyEditor.prototype.setDefaultProperties = function() {
     var collection = this.target.def.collection;
     var defaultProperties = collection.properties;
     var shapeProperties = this.target.getProperties();
-    for (p in shapeProperties) {
-        var property = defaultProperties[p] || null;
-        if (property && this.propertyEditor[p]) {
-            property
-            var type = property.type;
-            var name = ShapeDefCollectionParser.getCollectionPropertyConfigName(collection.id, property.name);
-            var value = Config.get(name);
-            var propertyValue = property.initialValue;
-            if (value) {
-                propertyValue = type.fromString(value);
+    Pencil.activeCanvas.run(function () {
+        for (var p in shapeProperties) {
+            var property = defaultProperties[p] || null;
+            if (property && this.propertyEditor[p]) {
+                var type = property.type;
+                var name = ShapeDefCollectionParser.getCollectionPropertyConfigName(collection.id, property.name);
+                var value = Config.get(name);
+                var propertyValue = property.initialValue;
+                if (value) {
+                    propertyValue = type.fromString(value);
+                }
+                this.propertyEditor[p].setValue(propertyValue);
+                this.target.setProperty(p, propertyValue);
             }
-            this.propertyEditor[p].setValue(propertyValue);
-            this.target.setProperty(p, propertyValue);
         }
-    }
+    }, this, Util.getMessage("action.set.shape.properties"));
 }
 
 SharedPropertyEditor.prototype.addPropertyTitle = function (title) {

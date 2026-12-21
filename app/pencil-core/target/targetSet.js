@@ -65,9 +65,11 @@ TargetSet.prototype.getPropertyGroups = function () {
     return [this.propertyGroup];
 };
 TargetSet.prototype.setProperty = function (name, value, nested, mask) {
-    for (t in this.targets) {
-        this.targets[t].setProperty(name, value, nested, mask);
-    }
+    this.canvas.run(function () {
+        for (var target of this.targets) {
+            target.setProperty(name, value, nested, mask);
+        }
+    }, this, Util.getMessage("action.set.shape.properties"));
 };
 TargetSet.prototype.setMetadata = function (name, value) {
     for (var t in this.targets) {
@@ -523,16 +525,24 @@ TargetSet.prototype.makeSameMinHeight = function () {
 
 
 TargetSet.prototype.bringForward = function () {
-    for (i in this.targets) this.targets[i].bringForward();
+    this.canvas.run(function () {
+        for (var target of this.targets) target.bringForward();
+    }, this, Util.getMessage("action.bring.forward"));
 };
 TargetSet.prototype.bringToFront = function () {
-    for (i in this.targets) this.targets[i].bringToFront();
+    this.canvas.run(function () {
+        for (var target of this.targets) target.bringToFront();
+    }, this, Util.getMessage("action.bring.to.front"));
 };
 TargetSet.prototype.sendBackward = function () {
-    for (i in this.targets) this.targets[i].sendBackward();
+    this.canvas.run(function () {
+        for (var target of this.targets) target.sendBackward();
+    }, this, Util.getMessage("action.send.backward"));
 };
 TargetSet.prototype.sendToBack = function () {
-    for (i in this.targets) this.targets[i].sendToBack();
+    this.canvas.run(function () {
+        for (var target of this.targets) target.sendToBack();
+    }, this, Util.getMessage("action.send.to.back"));
 };
 TargetSet.prototype.createTransferableData = function () {
     var node = this.canvas.ownerDocument.createElementNS(PencilNamespaces.svg, "g");

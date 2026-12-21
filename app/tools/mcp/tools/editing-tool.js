@@ -16,6 +16,7 @@ var editingValidator = require("./editing-validator.js");
 var documentTool = require("./document-tool.js");
 var layoutHelper = require("./layout-helper.js");
 var styleResolver = require("./style-resolver.js");
+var connectorHelper = require("./connector-helper.js");
 var AgentFeedback = (typeof window !== "undefined" && window.AgentFeedback) ||
                     (typeof global !== "undefined" && global.AgentFeedback) ||
                     require("../../../pencil-core/common/AgentFeedbackManager.js");
@@ -87,7 +88,7 @@ var ShapeElementSchema = z.object({
         h: z.number().optional().describe("Height dimension in pixels. Takes precedence over style-provided height and stencil defaults.")
     }).optional().describe("Bounding box coordinates and dimensions. Top-level box.w and box.h take strict precedence over any dimensions defined by applied 'style' presets or stencil defaults. Partial dimensions (w alone or h alone) are automatically merged with baseline dimensions."),
     style: z.union([z.string(), z.array(z.string())]).optional().describe("Optional named style preset (or array of style names applied left-to-right) defined in the top-level 'styles' dictionary. When 'style' is specified, 'type' can be omitted because the style supplies it. If 'type' is also specified, it must match the style's shape type."),
-    properties: z.record(z.any()).optional().describe("Optional custom shape properties dictionary (e.g. { 'label': 'Submit', 'fillColor': '#2563ebff' }). All shape properties are completely optional; Pencil automatically applies stencil-defined defaults for any omitted properties or if 'properties' is omitted entirely. Only declare properties you want to customize. For ImageData properties (e.g. 'url', 'imageData'), specify collection resources directly via 'collection://[@collectionId/]path/to/resource' or bare '@collectionId/path/to/resource' (e.g. 'collection://@lucideIcons/search.svg', '@lucideIcons/search.svg', or 'collection://icons/search.svg' within the shape's own collection). Pre-flight validation checks resource existence on disk and delivers Levenshtein fuzzy suggestions on typos."),
+    properties: z.record(z.any()).optional().describe("Optional custom shape properties dictionary (e.g. { 'label': 'Submit', 'fillColor': '#2563ebff' }). All shape properties are completely optional; Pencil automatically applies stencil-defined defaults for any omitted properties or if 'properties' is omitted entirely. Only declare properties you want to customize. For ImageData properties (e.g. 'url', 'imageData'), specify collection resources directly via 'collection://[@collectionId/]path/to/resource' or bare '@collectionId/path/to/resource' (e.g. 'collection://@lucideIcons/search.svg', '@lucideIcons/search.svg', or 'collection://icons/search.svg' within the shape's own collection). Pre-flight validation checks resource existence on disk and delivers Levenshtein fuzzy suggestions on typos. Connectable Handle properties (e.g. 'startPin' / 'endPin' of a connector, flowchart 'outputPin1') also accept { attachTo: '<shape id, or the id of another element in this call>', outlet?: '<outlet id>' } to attach the handle to an outlet of that shape; omit 'outlet' to use the outlet nearest to the other end of the line."),
     children: z.array(z.any()).optional().describe("Nested child element descriptors for group shapes (@group)."),
     group: z.boolean().optional().describe("On an @group with at least 2 children: true creates a real Pencil group that is selected, moved and linked as one shape (its 'id' maps to the group UUID in 'idMap'). Default false: the children are placed and stay separate shapes. Use it only when the cluster must act as one shape, e.g. a card that links to a page while a button inside it links elsewhere."),
     layout: z.enum(["vertical", "horizontal", "column", "row", "none"]).optional().describe("Automated layout mode for @group elements: 'vertical' (or 'column') stacks children top-to-bottom; 'horizontal' (or 'row') stacks children left-to-right; 'none' or omitted preserves manual x/y coordinates. When layout is active, child elements only need to specify dimensions ('box.w', 'box.h' or properties.box) without manual coordinate calculation."),
@@ -125,7 +126,7 @@ function UpdateShapesTool() {
                         type: z.string().optional().describe("Stencil type identifier or suffix (e.g. 'Button').")
                     }).optional().describe("Semantic query to dynamically resolve a target shape on the target canvas. Fails safely if multiple shapes match."),
                     target: z.enum(["selected"]).optional().describe("Set to 'selected' to target currently selected shape(s) in the desktop GUI window."),
-                    properties: z.record(z.any()).optional().describe("Key-value dictionary of properties to update (e.g. {'label': 'Submit', 'fillColor': '#2563eb'}). For ImageData properties (e.g. 'url' or 'imageData'), provide collection resources directly via 'collection://[@collectionId/]path/to/resource' or bare '@collectionId/path/to/resource' (e.g. 'collection://@lucideIcons/search.svg' or 'collection://icons/search.svg' for shape's own collection). Pre-flight validation verifies file existence and offers Levenshtein fuzzy suggestions on typos."),
+                    properties: z.record(z.any()).optional().describe("Key-value dictionary of properties to update (e.g. {'label': 'Submit', 'fillColor': '#2563eb'}). For ImageData properties (e.g. 'url' or 'imageData'), provide collection resources directly via 'collection://[@collectionId/]path/to/resource' or bare '@collectionId/path/to/resource' (e.g. 'collection://@lucideIcons/search.svg' or 'collection://icons/search.svg' for shape's own collection). Pre-flight validation verifies file existence and offers Levenshtein fuzzy suggestions on typos. A connectable Handle property accepts { attachTo: '<shape id>', outlet?: '<outlet id>' } to attach it to an outlet of another shape on the same page (outlet omitted: nearest to the other end of the line); an 'x,y' string detaches it. Outlet ids come from find_shapes_in_canvas with includeOutlets: true."),
                     box: z.object({
                         x: z.number().optional().describe("New absolute X coordinate on canvas."),
                         y: z.number().optional().describe("New absolute Y coordinate on canvas."),
@@ -229,18 +230,32 @@ UpdateShapesTool.prototype.execute = async function (args, context) {
                 continue;
             }
 
+            var attachments = [];
             if (update.properties && shape.def) {
                 for (var checkName in update.properties) {
                     var checkDef = shape.def.getProperty(checkName);
                     if (!checkDef) continue;
-                    var formatErr = editingValidator.validatePropertyValueFormat(checkDef, checkName, update.properties[checkName]);
+                    var checkVal = update.properties[checkName];
+                    var errPrefix = "shapes[" + i + "] (" + targetShapeId + ").properties." + checkName + ": ";
+                    if (connectorHelper.isAttachmentValue(checkVal)) {
+                        var attachErr = connectorHelper.validateAttachmentValue(checkDef, checkVal);
+                        var resolvedAttach = attachErr ? null : connectorHelper.resolveAttachmentTarget(canvas, svgNode, checkVal.attachTo, checkVal.outlet);
+                        if (resolvedAttach && resolvedAttach.error) attachErr = resolvedAttach.error;
+                        if (attachErr) {
+                            propertyErrors.push(errPrefix + "attachment error - " + attachErr);
+                        } else {
+                            attachments.push({ propName: checkName, targetNode: resolvedAttach.node, outletId: checkVal.outlet });
+                        }
+                        continue;
+                    }
+                    var formatErr = editingValidator.validatePropertyValueFormat(checkDef, checkName, checkVal);
                     if (formatErr) {
-                        propertyErrors.push("shapes[" + i + "] (" + targetShapeId + ").properties." + checkName + ": " + formatErr);
+                        propertyErrors.push(errPrefix + formatErr);
                     }
                 }
             }
 
-            resolvedTargets.push({ update: update, shapeId: targetShapeId, svgNode: svgNode, shape: shape });
+            resolvedTargets.push({ update: update, shapeId: targetShapeId, svgNode: svgNode, shape: shape, attachments: attachments });
         }
     }
 
@@ -248,131 +263,152 @@ UpdateShapesTool.prototype.execute = async function (args, context) {
         throw new Error("Validation failed for update_shapes (" + propertyErrors.length + " error" + (propertyErrors.length > 1 ? "s" : "") + "), no shapes were changed:\n" + propertyErrors.map(function (e) { return "  - " + e; }).join("\n"));
     }
 
-    for (var rIdx = 0; rIdx < resolvedTargets.length; rIdx++) {
-        var update = resolvedTargets[rIdx].update;
-        var targetShapeId = resolvedTargets[rIdx].shapeId;
-        var svgNode = resolvedTargets[rIdx].svgNode;
-        var shape = resolvedTargets[rIdx].shape;
-        // 1. Update properties
-        if (update.properties && typeof update.properties === "object") {
-            for (var propName in update.properties) {
-                if (!update.properties.hasOwnProperty(propName)) continue;
-                var rawVal = update.properties[propName];
+    canvas.careTaker.pause();
+    try {
+        for (var rIdx = 0; rIdx < resolvedTargets.length; rIdx++) {
+            var update = resolvedTargets[rIdx].update;
+            var targetShapeId = resolvedTargets[rIdx].shapeId;
+            var svgNode = resolvedTargets[rIdx].svgNode;
+            var shape = resolvedTargets[rIdx].shape;
+            // 1. Update properties
+            if (update.properties && typeof update.properties === "object") {
+                for (var propName in update.properties) {
+                    if (!update.properties.hasOwnProperty(propName)) continue;
+                    var rawVal = update.properties[propName];
+                    if (connectorHelper.isAttachmentValue(rawVal)) continue;
 
-                if (shape.def && typeof shape.def.getProperty === "function") {
-                    var pdef = shape.def.getProperty(propName);
-                    if (pdef && pdef.type && typeof pdef.type.fromString === "function") {
-                        var parsedVal = pdef.type.fromString(String(rawVal));
+                    if (shape.def && typeof shape.def.getProperty === "function") {
+                        var pdef = shape.def.getProperty(propName);
+                        if (pdef && pdef.type && typeof pdef.type.fromString === "function") {
+                            var parsedVal = pdef.type.fromString(String(rawVal));
 
-                        if (pdef.type.performIntialProcessing) {
-                            let newVal = pdef.type.performIntialProcessing(parsedVal, shape.def);
-                            if (newVal) parsedVal = newVal;
+                            if (pdef.type.performIntialProcessing) {
+                                let newVal = pdef.type.performIntialProcessing(parsedVal, shape.def);
+                                if (newVal) parsedVal = newVal;
+                            }
+
+                            shape.setProperty(propName, parsedVal);
+                        } else if (typeof shape.setProperty === "function") {
+                            shape.setProperty(propName, rawVal);
                         }
-
-                        shape.setProperty(propName, parsedVal);
                     } else if (typeof shape.setProperty === "function") {
                         shape.setProperty(propName, rawVal);
                     }
-                } else if (typeof shape.setProperty === "function") {
-                    shape.setProperty(propName, rawVal);
                 }
             }
-        }
 
-        // 2. Update dimensions (w, h)
-        if (update.box) {
-            if (update.box.w !== undefined || update.box.h !== undefined) {
-                var curGeo = typeof shape.getGeometry === "function" ? shape.getGeometry() : null;
-                var curW = (curGeo && curGeo.dim && curGeo.dim.w) ? curGeo.dim.w : undefined;
-                var curH = (curGeo && curGeo.dim && curGeo.dim.h) ? curGeo.dim.h : undefined;
+            // 2. Update dimensions (w, h)
+            if (update.box) {
+                if (update.box.w !== undefined || update.box.h !== undefined) {
+                    var curGeo = typeof shape.getGeometry === "function" ? shape.getGeometry() : null;
+                    var curW = (curGeo && curGeo.dim && curGeo.dim.w) ? curGeo.dim.w : undefined;
+                    var curH = (curGeo && curGeo.dim && curGeo.dim.h) ? curGeo.dim.h : undefined;
 
-                if (curW === undefined || curH === undefined) {
-                    var curPropBox = typeof shape.getProperty === "function" ? shape.getProperty("box") : null;
-                    if (typeof curPropBox === "string") {
-                        curPropBox = Dimension.fromString(curPropBox);
+                    if (curW === undefined || curH === undefined) {
+                        var curPropBox = typeof shape.getProperty === "function" ? shape.getProperty("box") : null;
+                        if (typeof curPropBox === "string") {
+                            curPropBox = Dimension.fromString(curPropBox);
+                        }
+                        if (curPropBox) {
+                            if (curW === undefined) curW = curPropBox.w;
+                            if (curH === undefined) curH = curPropBox.h;
+                        }
                     }
-                    if (curPropBox) {
-                        if (curW === undefined) curW = curPropBox.w;
-                        if (curH === undefined) curH = curPropBox.h;
+
+                    var newW = update.box.w !== undefined ? Number(update.box.w) : curW;
+                    var newH = update.box.h !== undefined ? Number(update.box.h) : curH;
+
+                    if (newW !== undefined && newH !== undefined && !isNaN(newW) && !isNaN(newH) && newW > 0 && newH > 0) {
+                        if (typeof shape.scaleTo === "function") {
+                            shape.scaleTo(newW, newH);
+                        } else if (typeof Dimension !== "undefined" && typeof shape.setProperty === "function") {
+                            shape.setProperty("box", new Dimension(newW, newH));
+                        }
+                        geometryModified = true;
                     }
                 }
 
-                var newW = update.box.w !== undefined ? Number(update.box.w) : curW;
-                var newH = update.box.h !== undefined ? Number(update.box.h) : curH;
+                // 3. Update position (relative dx/dy or absolute x/y)
+                if (update.box.dx !== undefined || update.box.dy !== undefined || update.box.x !== undefined || update.box.y !== undefined) {
+                    var targetNode = (shape && shape.svg) || svgNode;
+                    var curTransform = targetNode.getAttribute("transform") || "";
+                    var curMatrix = canvasHelper.parseMatrix(curTransform);
 
-                if (newW !== undefined && newH !== undefined && !isNaN(newW) && !isNaN(newH) && newW > 0 && newH > 0) {
-                    if (typeof shape.scaleTo === "function") {
-                        shape.scaleTo(newW, newH);
-                    } else if (typeof Dimension !== "undefined" && typeof shape.setProperty === "function") {
-                        shape.setProperty("box", new Dimension(newW, newH));
+                    var finalX = curMatrix.e;
+                    var finalY = curMatrix.f;
+
+                    if (update.box.dx !== undefined || update.box.dy !== undefined) {
+                        finalX += (Number(update.box.dx) || 0);
+                        finalY += (Number(update.box.dy) || 0);
+                    } else {
+                        if (update.box.x !== undefined) finalX = Number(update.box.x);
+                        if (update.box.y !== undefined) finalY = Number(update.box.y);
                     }
+
+                    if (typeof Svg !== "undefined" && typeof Svg.ensureCTM === "function") {
+                        Svg.ensureCTM(targetNode, { a: curMatrix.a, b: curMatrix.b, c: curMatrix.c, d: curMatrix.d, e: finalX, f: finalY });
+                    } else {
+                        targetNode.setAttribute("transform", "matrix(" + [curMatrix.a, curMatrix.b, curMatrix.c, curMatrix.d, finalX, finalY].join(",") + ")");
+                    }
+
                     geometryModified = true;
                 }
             }
 
-            // 3. Update position (relative dx/dy or absolute x/y)
-            if (update.box.dx !== undefined || update.box.dy !== undefined || update.box.x !== undefined || update.box.y !== undefined) {
-                var targetNode = (shape && shape.svg) || svgNode;
-                var curTransform = targetNode.getAttribute("transform") || "";
-                var curMatrix = canvasHelper.parseMatrix(curTransform);
-
-                var finalX = curMatrix.e;
-                var finalY = curMatrix.f;
-
-                if (update.box.dx !== undefined || update.box.dy !== undefined) {
-                    finalX += (Number(update.box.dx) || 0);
-                    finalY += (Number(update.box.dy) || 0);
-                } else {
-                    if (update.box.x !== undefined) finalX = Number(update.box.x);
-                    if (update.box.y !== undefined) finalY = Number(update.box.y);
+            // 4. Update stacking order (zOrder)
+            if (update.zOrder) {
+                if (update.zOrder === "bringForward" && typeof shape.bringForward === "function") {
+                    shape.bringForward();
+                } else if (update.zOrder === "sendBackward" && typeof shape.sendBackward === "function") {
+                    shape.sendBackward();
+                } else if (update.zOrder === "bringToFront" && typeof shape.bringToFront === "function") {
+                    shape.bringToFront();
+                } else if (update.zOrder === "sendToBack" && typeof shape.sendToBack === "function") {
+                    shape.sendToBack();
                 }
-
-                if (typeof Svg !== "undefined" && typeof Svg.ensureCTM === "function") {
-                    Svg.ensureCTM(targetNode, { a: curMatrix.a, b: curMatrix.b, c: curMatrix.c, d: curMatrix.d, e: finalX, f: finalY });
-                } else {
-                    targetNode.setAttribute("transform", "matrix(" + [curMatrix.a, curMatrix.b, curMatrix.c, curMatrix.d, finalX, finalY].join(",") + ")");
-                }
-
-                if (typeof shape.invalidateOutboundConnections === "function") {
-                    shape.invalidateOutboundConnections();
-                }
-                geometryModified = true;
             }
-        }
 
-        // 4. Update stacking order (zOrder)
-        if (update.zOrder) {
-            if (update.zOrder === "bringForward" && typeof shape.bringForward === "function") {
-                shape.bringForward();
-            } else if (update.zOrder === "sendBackward" && typeof shape.sendBackward === "function") {
-                shape.sendBackward();
-            } else if (update.zOrder === "bringToFront" && typeof shape.bringToFront === "function") {
-                shape.bringToFront();
-            } else if (update.zOrder === "sendToBack" && typeof shape.sendToBack === "function") {
-                shape.sendToBack();
+            updated.push(targetShapeId);
+
+            var updatedBox = null;
+            if (shape && typeof shape.getBoundingRect === "function") {
+                try {
+                    var r = shape.getBoundingRect();
+                    if (r) updatedBox = { x: r.x, y: r.y, w: r.width, h: r.height };
+                } catch (e) {}
             }
+            updatedRecords.push({
+                id: targetShapeId,
+                box: updatedBox
+            });
         }
 
-        updated.push(targetShapeId);
-
-        var updatedBox = null;
-        if (shape && typeof shape.getBoundingRect === "function") {
-            try {
-                var r = shape.getBoundingRect();
-                if (r) updatedBox = { x: r.x, y: r.y, w: r.width, h: r.height };
-            } catch (e) {}
-        }
-        updatedRecords.push({
-            id: targetShapeId,
-            box: updatedBox
+        /*
+         * Attachments are stored after every property and box change of the call, so an
+         * omitted outlet is chosen from the final positions. The reroute pass then places
+         * attached handles and makes connectors follow moved or resized shapes.
+         */
+        var attachRequests = [];
+        resolvedTargets.forEach(function (rt) {
+            rt.attachments.forEach(function (a) {
+                attachRequests.push({ connector: rt.shape, shapeId: rt.shapeId, propName: a.propName, targetNode: a.targetNode, outletId: a.outletId });
+            });
         });
+        var attachedOutlets = connectorHelper.storeAttachments(canvas, attachRequests);
+        connectorHelper.rerouteConnections(canvas, resolvedTargets.map(function (rt) { return rt.shape; }));
+        var attached = attachRequests.map(function (r, idx) {
+            return { shapeId: r.shapeId, handle: r.propName, attachTo: r.targetNode.id, outlet: attachedOutlets[idx] };
+        });
+    } finally {
+        canvas.careTaker.resume();
+        canvas._saveMemento("Update shapes via MCP");
     }
 
     /*
-     * Refresh canvas editors, notify modified state, and capture undo memento.
-     * Note: Firing 'p:ShapeGeometryModified' triggers expensive connector re-routings
-     * and listener cascades. It is strictly fired at most once per MCP tool call,
-     * and only if at least one shape actually underwent a spatial or dimension transformation.
+     * Refresh canvas editors and notify modified state.
+     * 'p:ShapeGeometryModified' refreshes the geometry toolbars; it does not reroute
+     * connectors (rerouteConnections above does). Fired at most once per call, and only
+     * if at least one shape was moved or resized.
      */
     if (geometryModified && typeof Dom !== "undefined" && typeof Dom.emitEvent === "function") {
         Dom.emitEvent("p:ShapeGeometryModified", canvas.element || canvas, { setter: null });
@@ -380,7 +416,6 @@ UpdateShapesTool.prototype.execute = async function (args, context) {
     if (typeof canvas.invalidateEditors === "function") canvas.invalidateEditors();
     if (typeof canvas._sayTargetChanged === "function") canvas._sayTargetChanged();
     if (typeof canvas._sayContentModified === "function") canvas._sayContentModified();
-    if (typeof canvas._saveMemento === "function") canvas._saveMemento("Update shapes via MCP");
 
     // Telemetry: broadcast updated shapes
     if (AgentFeedback && typeof AgentFeedback.notifyShapesUpdated === "function" && updated.length > 0) {
@@ -396,6 +431,7 @@ UpdateShapesTool.prototype.execute = async function (args, context) {
         updatedCount: updated.length,
         updated: updated,
         notFound: notFound,
+        attached: attached.length > 0 ? attached : undefined,
         warnings: validationResult.warnings.length > 0 ? validationResult.warnings : undefined,
         message: responseMsg
     };
@@ -592,6 +628,42 @@ InsertShapesTool.prototype.execute = async function (args, context) {
     }
 
     /*
+     * Attachment objects on Handle properties are applied after every element is
+     * inserted, so 'attachTo' may name an element listed later in the call. Targets
+     * outside the call must already be on the page and are checked now, before
+     * anything is inserted.
+     */
+    var localIds = {};
+    var attachSpecs = [];
+    (function collectAttachments(list) {
+        list.forEach(function (el) {
+            if (el.type === "@group") {
+                collectAttachments(el.children || []);
+                return;
+            }
+            if (el.id) localIds[el.id.trim()] = true;
+            for (var pk in el.properties || {}) {
+                if (connectorHelper.isAttachmentValue(el.properties[pk]) && el._resolvedShapeDef.getProperty(pk)) {
+                    attachSpecs.push({ element: el, propName: pk, targetRef: el.properties[pk].attachTo.trim(), outletId: el.properties[pk].outlet });
+                }
+            }
+        });
+    })(elements);
+
+    var attachErrors = [];
+    var attachLabel = function (s) {
+        return "element '" + (s.element.id || s.element.type) + "' property '" + s.propName + "': attachment error - ";
+    };
+    attachSpecs.forEach(function (s) {
+        if (localIds[s.targetRef]) return;
+        var r = connectorHelper.resolveAttachmentTarget(canvas, null, s.targetRef, s.outletId);
+        if (r.error) attachErrors.push(attachLabel(s) + r.error);
+    });
+    if (attachErrors.length > 0) {
+        throw new Error("Validation failed for insert_shapes (" + attachErrors.length + " error" + (attachErrors.length > 1 ? "s" : "") + "), no shapes were inserted:\n" + attachErrors.map(function (e) { return "  - " + e; }).join("\n"));
+    }
+
+    /*
      * Commit verified in-memory styles and defaults to the active document object.
      * Persisted strictly in memory on the doc object without disk / file storage.
      * Remembered across subsequent insert_shapes calls and affect only newly inserted shapes.
@@ -658,6 +730,7 @@ InsertShapesTool.prototype.execute = async function (args, context) {
                         if (!pdef || !pdef.type) continue;
 
                         var valLiteral = child.properties[k];
+                        if (connectorHelper.isAttachmentValue(valLiteral)) continue;
                         var val = pdef.type.fromString ? pdef.type.fromString(String(valLiteral)) : valLiteral;
 
                         if (pdef.type.performIntialProcessing) {
@@ -683,6 +756,7 @@ InsertShapesTool.prototype.execute = async function (args, context) {
 
                 var assignedId = canvas.currentController ? canvas.currentController.id : null;
                 if (assignedId) {
+                    child._assignedId = assignedId;
                     /*
                      * Explicit ID Mapping:
                      * Maintain Pencil engine's native unique UUID generation on canvas shapes,
@@ -722,6 +796,38 @@ InsertShapesTool.prototype.execute = async function (args, context) {
 
     await insertRecursive(elements, baseX, baseY);
 
+    /*
+     * Outlet ids of shapes created by this call can only be checked now. On failure the
+     * inserted shapes are removed again (no undo memento has been saved yet), so the
+     * call either applies completely or not at all.
+     */
+    var attached = [];
+    if (attachSpecs.length > 0) {
+        var attachRequests = [];
+        attachSpecs.forEach(function (s) {
+            var connectorNode = canvasHelper.findElementById(canvas.drawingLayer, s.element._assignedId);
+            var targetId = idMap[s.targetRef] || s.targetRef;
+            var r = connectorHelper.resolveAttachmentTarget(canvas, connectorNode, targetId, s.outletId, s.targetRef);
+            if (r.error) {
+                attachErrors.push(attachLabel(s) + r.error);
+                return;
+            }
+            attachRequests.push({ connector: canvas.createControllerFor(connectorNode), shapeId: s.element._assignedId, propName: s.propName, targetNode: r.node, outletId: s.outletId });
+        });
+        if (attachErrors.length > 0) {
+            insertedShapes.forEach(function (rec) {
+                canvas.createControllerFor(canvasHelper.findElementById(canvas.drawingLayer, rec.id)).deleteTarget();
+            });
+            if (typeof canvas.selectNone === "function") canvas.selectNone();
+            throw new Error("Validation failed for insert_shapes (" + attachErrors.length + " error" + (attachErrors.length > 1 ? "s" : "") + "), no shapes were inserted:\n" + attachErrors.map(function (e) { return "  - " + e; }).join("\n"));
+        }
+        var attachedOutlets = connectorHelper.storeAttachments(canvas, attachRequests);
+        connectorHelper.rerouteConnections(canvas, attachRequests.map(function (r) { return r.connector; }));
+        attached = attachRequests.map(function (r, idx) {
+            return { shapeId: r.shapeId, handle: r.propName, attachTo: r.targetNode.id, outlet: attachedOutlets[idx] };
+        });
+    }
+
     // Refresh canvas editors and capture undo memento
     if (typeof canvas.invalidateEditors === "function") canvas.invalidateEditors();
     if (typeof canvas.selectNone === "function") canvas.selectNone();
@@ -750,6 +856,7 @@ InsertShapesTool.prototype.execute = async function (args, context) {
         insertedCount: insertedShapes.length,
         shapeIds: shapeIds,
         idMap: idMap,
+        attached: attached.length > 0 ? attached : undefined,
         message: "Successfully inserted " + insertedShapes.length + " shape(s) onto canvas."
     };
 
@@ -898,7 +1005,8 @@ function FindShapesInCanvasTool(toolName) {
                 })
             ]).optional().describe("Spatial bounding box filter {x, y, w, h} or [x, y, w, h] to find shapes overlapping this canvas region."),
             ids: z.array(z.string()).optional().describe("List of specific shape engine UUIDs to find."),
-            includeProperties: z.boolean().optional().default(true).describe("Whether to include the full properties dictionary in the returned shape records (defaults to true).")
+            includeProperties: z.boolean().optional().default(true).describe("Whether to include the full properties dictionary in the returned shape records (defaults to true)."),
+            includeOutlets: z.boolean().optional().default(false).describe("If true, each shape record lists its connector outlets as [{ id, x, y }] in page coordinates. Use the ids as 'outlet' when attaching a connector handle with { attachTo, outlet } in insert_shapes or update_shapes.")
         }
     );
 }
@@ -1017,6 +1125,12 @@ FindShapesInCanvasTool.prototype.execute = async function (args, context) {
                 item.linkTargetPageId = s.linkTargetPageId;
                 item.linkTargetPageName = s.linkTargetPageName;
             }
+            if (s.attachments) {
+                item.attachments = s.attachments;
+            }
+            if (args.includeOutlets && s.type === "shape") {
+                item.outlets = connectorHelper.listOutlets(canvas, canvasHelper.findElementById(canvas.drawingLayer, s.id));
+            }
             if (includeProps) {
                 item.properties = s.properties || {};
             }
@@ -1086,6 +1200,7 @@ AlignShapesTool.prototype.execute = async function (args, context) {
 
     var appPane = canvasHelper.getApplicationPane();
     var target = canvasHelper.resolveTargetPageAndCanvas(appPane, args.pageId, args.pageIndex);
+    canvasHelper.showTargetPage(appPane, target);
     var canvas = target.canvas;
 
     var resolution = canvasHelper.resolveTargetsForShapeIds(canvas, shapeIds);
@@ -1185,6 +1300,8 @@ AlignShapesTool.prototype.execute = async function (args, context) {
         }
     }
 
+    connectorHelper.rerouteConnections(canvas, targets);
+
     if (typeof canvas.invalidateEditors === "function") canvas.invalidateEditors();
     if (typeof canvas._sayTargetChanged === "function") canvas._sayTargetChanged();
     if (typeof canvas._sayContentModified === "function") canvas._sayContentModified();
@@ -1235,6 +1352,7 @@ DistributeShapesTool.prototype.execute = async function (args, context) {
 
     var appPane = canvasHelper.getApplicationPane();
     var target = canvasHelper.resolveTargetPageAndCanvas(appPane, args.pageId, args.pageIndex);
+    canvasHelper.showTargetPage(appPane, target);
     var canvas = target.canvas;
 
     var resolution = canvasHelper.resolveTargetsForShapeIds(canvas, shapeIds);
@@ -1287,6 +1405,8 @@ DistributeShapesTool.prototype.execute = async function (args, context) {
         }
     }
 
+    connectorHelper.rerouteConnections(canvas, targets);
+
     if (typeof canvas.invalidateEditors === "function") canvas.invalidateEditors();
     if (typeof canvas._sayTargetChanged === "function") canvas._sayTargetChanged();
     if (typeof canvas._sayContentModified === "function") canvas._sayContentModified();
@@ -1333,6 +1453,7 @@ MoveShapesTool.prototype.execute = async function (args, context) {
 
     var appPane = canvasHelper.getApplicationPane();
     var pageTarget = canvasHelper.resolveTargetPageAndCanvas(appPane, args.pageId, args.pageIndex);
+    canvasHelper.showTargetPage(appPane, pageTarget);
     var canvas = pageTarget.canvas;
 
     var resolution = canvasHelper.resolveTargetsForShapeIds(canvas, shapeIds);
@@ -1348,6 +1469,7 @@ MoveShapesTool.prototype.execute = async function (args, context) {
      */
     var moveTarget = targets.length > 1 ? new TargetSet(canvas, targets) : targets[0];
     moveTarget.moveBy(dx, dy, true);
+    connectorHelper.rerouteConnections(canvas, targets);
 
     if (typeof canvas.invalidateEditors === "function") canvas.invalidateEditors();
     if (typeof canvas._sayTargetChanged === "function") canvas._sayTargetChanged();
@@ -1395,6 +1517,7 @@ ShiftLayoutTool.prototype.execute = async function (args, context) {
 
     var appPane = canvasHelper.getApplicationPane();
     var target = canvasHelper.resolveTargetPageAndCanvas(appPane, args.pageId, args.pageIndex);
+    canvasHelper.showTargetPage(appPane, target);
     var canvas = target.canvas;
 
     /*
@@ -1441,6 +1564,7 @@ ShiftLayoutTool.prototype.execute = async function (args, context) {
          */
         var shiftTarget = affectedTargets.length > 1 ? new TargetSet(canvas, affectedTargets) : affectedTargets[0];
         shiftTarget.moveBy(dx, dy, true);
+        connectorHelper.rerouteConnections(canvas, affectedTargets);
 
         if (typeof canvas.invalidateEditors === "function") canvas.invalidateEditors();
         if (typeof canvas._sayTargetChanged === "function") canvas._sayTargetChanged();

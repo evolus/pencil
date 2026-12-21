@@ -169,6 +169,13 @@ When dynamically adding, mutating, or deleting shapes on an existing canvas usin
    - Avoid calling `get_page_content` when you only need to locate or inspect specific elements; `find_shapes` returns compact shape records without heavy full-page DOM dumping.
    - Remember: `read_knowledge_base_document` is for static specifications; use `get_active_document` or `get_page_content` to inspect active live diagram projects.
 
+5. **Connectors Attached to Shapes (diagrams, flowcharts, callouts):**
+   - Attach connector ends instead of placing them at pixel positions, so the lines follow the shapes when they move or resize. A connectable Handle property (for example `startPin` / `endPin` of `Evolus.Common:arrow`, the flowchart shapes' `outputPin1`..`outputPin6`, a balloon `pin`) accepts `{ "attachTo": "<id>", "outlet": "<outlet id>" }` instead of `"x,y"`.
+   - Build a diagram in one `insert_shapes` call: give the boxes client `id`s and let the connector reference them, for example `{ "type": "Evolus.Common:arrow", "properties": { "startPin": { "attachTo": "login" }, "endPin": { "attachTo": "dashboard" } } }`. The boxes may come before or after the connector in `elements`.
+   - Omit `outlet` in most cases: the outlet nearest to the other end of the line is used, and the response's `attached` list tells which outlet was chosen. Name an outlet when the side matters (for example `"outlet": "bottom-center"` for a downward flow). Outlet ids differ per shape (many shapes have `top-left` ... `bottom-right`, a diamond may have only `top-center`, `middle-right`, `bottom-center`, `middle-left`): before inserting, read them from `get_shape_definition` (`outlets`, plus `connectable: true` on the handles that can be attached); for a placed shape call `find_shapes(ids: [...], includeOutlets: true)`.
+   - To re-attach an existing connector use `update_shapes` with the same object; to detach a handle set it to an `"x,y"` string. `find_shapes` and `get_page_content` show attachments in each shape's `attachments` map.
+   - Move attached shapes freely with `move_shapes`, `align_shapes`, `distribute_shapes`, `shift_layout` or `update_shapes`; their connectors are rerouted automatically.
+
 ---
 
 ## 📑 Document & Page Lifecycle Protocols

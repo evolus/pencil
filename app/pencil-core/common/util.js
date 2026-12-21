@@ -1025,6 +1025,14 @@ Svg.ensureCTM = function (node, matrix) {
     var s = Svg.toTransformText(matrix);
     node.setAttribute("transform", s);
 };
+Svg.translateNode = function (node, dx, dy) {
+    // reads the node's own transform, because getScreenCTM() forces a new layout after every moved shape
+    var matrix = node.ownerSVGElement.createSVGMatrix().translate(dx, dy);
+    var transform = node.transform.baseVal.consolidate();
+    if (transform) matrix = matrix.multiply(transform.matrix);
+
+    Svg.ensureCTM(node, matrix);
+};
 Svg.pointInCTM = function (x, y, ctm) {
     return {
         x: ctm.a * x + ctm.c * y + ctm.e,

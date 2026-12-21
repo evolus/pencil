@@ -11,7 +11,7 @@ AlignmentToolbar.prototype.registerCommands = function () {
         shortcut: "L",
         isValid: function () { return Pencil.activeCanvas && Pencil.activeCanvas.currentController && Pencil.activeCanvas.currentController.alignLeft; },
         run: function () {
-            Pencil.activeCanvas.currentController.alignLeft();
+            Pencil.activeCanvas.runOnSelection("alignLeft", Util.getMessage("action.align.shapes"));
         }
     });
     UICommandManager.register({
@@ -21,7 +21,7 @@ AlignmentToolbar.prototype.registerCommands = function () {
         label: "Align center horizontally",
         isValid: function () { return Pencil.activeCanvas && Pencil.activeCanvas.currentController && Pencil.activeCanvas.currentController.alignCenter; },
         run: function () {
-            Pencil.activeCanvas.currentController.alignCenter();
+            Pencil.activeCanvas.runOnSelection("alignCenter", Util.getMessage("action.align.shapes"));
         }
     });
     UICommandManager.register({
@@ -31,7 +31,7 @@ AlignmentToolbar.prototype.registerCommands = function () {
         shortcut: "R",
         isValid: function () { return Pencil.activeCanvas && Pencil.activeCanvas.currentController && Pencil.activeCanvas.currentController.alignRight; },
         run: function () {
-            Pencil.activeCanvas.currentController.alignRight();
+            Pencil.activeCanvas.runOnSelection("alignRight", Util.getMessage("action.align.shapes"));
         }
     });
     UICommandManager.register({
@@ -41,7 +41,7 @@ AlignmentToolbar.prototype.registerCommands = function () {
         shortcut: "T",
         isValid: function () { return Pencil.activeCanvas && Pencil.activeCanvas.currentController && Pencil.activeCanvas.currentController.alignTop; },
         run: function () {
-            Pencil.activeCanvas.currentController.alignTop();
+            Pencil.activeCanvas.runOnSelection("alignTop", Util.getMessage("action.align.shapes"));
         }
     });
 
@@ -52,7 +52,7 @@ AlignmentToolbar.prototype.registerCommands = function () {
         shortcut: "M",
         isValid: function () { return Pencil.activeCanvas && Pencil.activeCanvas.currentController && Pencil.activeCanvas.currentController.alignMiddle; },
         run: function () {
-            Pencil.activeCanvas.currentController.alignMiddle();
+            Pencil.activeCanvas.runOnSelection("alignMiddle", Util.getMessage("action.align.shapes"));
         }
     });
     UICommandManager.register({
@@ -62,7 +62,7 @@ AlignmentToolbar.prototype.registerCommands = function () {
         shortcut: "B",
         isValid: function () { return Pencil.activeCanvas && Pencil.activeCanvas.currentController && Pencil.activeCanvas.currentController.alignBottom; },
         run: function () {
-            Pencil.activeCanvas.currentController.alignBottom();
+            Pencil.activeCanvas.runOnSelection("alignBottom", Util.getMessage("action.align.shapes"));
         }
     });
 

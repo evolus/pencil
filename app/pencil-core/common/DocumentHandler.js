@@ -289,6 +289,7 @@ DocumentHandler.prototype.resetTempDir = function () {
 };
 
 DocumentHandler.prototype.resetDocument = function () {
+    this.controller.cancelPendingThumbnails();
     this.resetTempDir();
 
     this.controller.doc = new PencilDocument();
@@ -297,7 +298,6 @@ DocumentHandler.prototype.resetDocument = function () {
     this.controller.canvasPool.reset();
     this.controller.activePage = null;
     this.controller.documentPath = null;
-    this.controller.pendingThumbnailerMap = null;
 
     this.controller.applicationPane.pageListView.currentParentPage = null;
     FontLoader.instance.setDocumentRepoDir(path.join(this.tempDir.name, "fonts"));

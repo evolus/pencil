@@ -273,6 +273,10 @@ var MESSAGES = {
 "action.bring.to.front": ": Bring to front",
 "action.send.backward": ": Send backward",
 "action.send.to.back": ": Send to back",
+"action.align.shapes": ": Align",
+"action.make.same.size": ": Make same size",
+"action.make.same.gap": ": Make same gap",
+"action.link.to.page": ": Link to page",
 "action.canvas.zoom": ": Zoom",
 "action.canvas.resize": ": Resize"
 };

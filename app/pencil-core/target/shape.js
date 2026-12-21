@@ -22,10 +22,17 @@ function Shape(canvas, svg, forcedDefinition) {
     //this.dockingManager = new DockingManager(this);
 }
 Shape.prototype.setupTargetMap = function (shouldRepair) {
+    var nodesByName = new Map();
+    var walker = this.svg.ownerDocument.createTreeWalker(this.svg, NodeFilter.SHOW_ELEMENT);
+    while (walker.nextNode()) {
+        var nodeName = walker.currentNode.getAttributeNS(PencilNamespaces.p, "name");
+        if (nodeName && !nodesByName.has(nodeName)) nodesByName.set(nodeName, walker.currentNode);
+    }
+
     this.targetMap = {};
-    for (i in this.def.behaviors) {
+    for (var i in this.def.behaviors) {
         var name = this.def.behaviors[i].target;
-        var target = Dom.getSingle(".//*[@p:name='" + name + "']", this.svg);
+        var target = nodesByName.get(name);
         if (!target) {
             if (shouldRepair) {
                 console.error("Target '" + name + "' is not found. Repairing now...");
@@ -370,21 +377,25 @@ Shape.prototype.setProperty = function (name, value, nested, mask) {
         } catch (e) {
         }
     }
-    if (!nested) {
-        this._appliedTargets = [];
-        this.canvas.run( function () {
-            this.storeProperty(name, value);
-            this.applyBehaviorForProperty(name);
-        }, this, Util.getMessage("action.set.shape.properties"));
-        this._appliedTargets = [];
-    } else {
+    if (nested) {
         this.storeProperty(name, value);
         this.applyBehaviorForProperty(name);
+        Connector.invalidateInboundConnections(this.canvas, this.svg);
+        this.canvas.invalidateEditors();
+        return;
     }
-    Connector.invalidateInboundConnections(this.canvas, this.svg);
-    this.canvas.invalidateEditors();
-    if (!nested) {
-        Dom.emitEvent("p:ShapeGeometryModified", this.canvas, {setter: null});
+
+    this.canvas.run(function () {
+        this._appliedTargets = [];
+        this.canvas.run(function () {
+            this.storeProperty(name, value);
+            this.applyBehaviorForProperty(name);
+        }, this);
+        this._appliedTargets = [];
+
+        Connector.invalidateInboundConnections(this.canvas, this.svg);
+        this.canvas.invalidateEditors();
+
         let prop = this.def.getProperty(name);
         try {
             if (prop && (prop.type == PlainText || prop.type == RichText)) {
@@ -403,7 +414,8 @@ Shape.prototype.setProperty = function (name, value, nested, mask) {
         } catch (e) {
             console.error(e);
         }
-    }
+    }, this, Util.getMessage("action.set.shape.properties"));
+    Dom.emitEvent("p:ShapeGeometryModified", this.canvas, {setter: null});
 };
 Shape.prototype.getProperty = function (name) {
     var propNode = this.locatePropertyNode(name);
@@ -529,12 +541,7 @@ Shape.prototype.getBoundingSize = function () {
 //new imple for geometry editing
 
 Shape.prototype.moveBy = function (dx, dy, targetSet, moving) {
-    var matrix = this.svg.ownerSVGElement.createSVGTransform().matrix;
-    matrix = matrix.translate(dx, dy);
-    var ctm = this.svg.getTransformToElement(this.svg.parentNode);
-
-    matrix = matrix.multiply(ctm);
-    Svg.ensureCTM(this.svg, matrix);
+    Svg.translateNode(this.svg, dx, dy);
     //Connector.invalidateOutboundConnections(this.canvas, this.svg);
     //Connector.invalidateInboundConnections(this.canvas, this.svg);
 

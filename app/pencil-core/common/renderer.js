@@ -213,7 +213,7 @@ module.exports = function () {
             rendererWindow.webContents.send("webcontent-did-load", {});
         });
 
-        queueHandler.tasks = [];
+        queueHandler = new QueueHandler(100);
 
         if (!initialized) {
             ipcMain.on("render-request", function (event, data) {
