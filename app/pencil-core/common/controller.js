@@ -130,7 +130,7 @@ Controller.prototype.newPage = function (options) {
     var height = options.height || 100;
     var backgroundPageId = options.backgroundPageId || null;
     var backgroundColor = options.backgroundColor || null;
-    var note = options.node || "";
+    var note = options.note || "";
     var parentPageId = options.parentPageId || null;
     var activateAfterCreate = options.activateAfterCreate || false;
     var copyBackgroundLinks = options.copyBackgroundLinks || false;
@@ -1491,6 +1491,16 @@ Controller.prototype.invalidateBitmapFilePath = function (page, invalidatedIds) 
     for (let p of this.doc.pages) {
         if (p.backgroundPageId == page.id) this.invalidateBitmapFilePath(p, invalidatedIds);
     }
+};
+/*
+ * The note is kept apart from updatePageProperties, which resets every property it is not given.
+ * Saving rewrites only pages loaded in a canvas, so an unloaded page needs its properties
+ * written to its temp file here.
+ */
+Controller.prototype.updatePageNote = function (page, noteHtml) {
+    page.note = RichText.fromString(noteHtml);
+    if (!page.canvas) this.serializePageProperties(page);
+    this.sayDocumentChanged();
 };
 Controller.prototype.updatePageProperties = function (page, options) {
     if (!options) options = {};

@@ -196,9 +196,8 @@ PageMenu.prototype.setup = function () {
             var dialog = new EditPageNoteDialog();
             dialog.open({
                 defaultPage : thiz.page,
-                onDone: function (editor) {
-                    console.log("Complete note");
-                    thiz.page.note = editor;
+                onDone: function (note) {
+                    Pencil.controller.updatePageNote(thiz.page, note.html);
                 }
             });
         },

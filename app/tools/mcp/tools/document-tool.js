@@ -39,6 +39,30 @@ function getControllerInstance(appPane) {
     return null;
 }
 
+var PAGE_NOTE_DESCRIPTION = "Page note as an HTML fragment, as the desktop 'Edit Page Note...' dialog stores it and the HTML export prints it under the page. Must be well-formed XHTML: escape '&' as '&amp;' and '<' as '&lt;' in text, and close every tag ('<br/>', '<p>...</p>'). Plain text without those characters works as is.";
+
+/*
+ * The HTML export embeds a note by parsing it as XHTML inside a <div>. Chromium does not fail on
+ * malformed XML: it inserts a parsererror element into the root, which Dom.parseToNode does not
+ * detect, so a bad note would reach the export with the parser's error text in it. The parser
+ * reports positions inside the wrapper, so only the error detail is quoted.
+ */
+function validatePageNote(noteHtml) {
+    var dom = Dom.parser.parseFromString("<div xmlns=\"" + PencilNamespaces.html + "\">" + noteHtml + "</div>", "text/xml");
+    var error = dom.getElementsByTagName("parsererror")[0];
+    if (!error) return;
+    var detail = error.getElementsByTagName("div")[0].textContent.replace(/^error on line \d+ at column \d+: /, "").trim();
+    throw new Error("note is not well-formed XHTML (" + detail + "). Escape '&' as '&amp;' and '<' as '&lt;' in text, and close every tag ('<br/>', '<p>...</p>'). Nothing was changed.");
+}
+
+/*
+ * A page without a note holds undefined (loaded without one), "" (created by Controller.newPage)
+ * or an empty RichText (cleared); all of them are reported as null.
+ */
+function pageNoteOf(page) {
+    return (page.note && String(page.note)) || null;
+}
+
 // =============================================================================
 // Tool: render_design
 // =============================================================================
@@ -554,6 +578,7 @@ GetPageContentTool.prototype.execute = async function (args, context) {
                             width: resolvedWidth,
                             height: resolvedHeight
                         },
+                        note: pageNoteOf(targetPage),
                         shapeCount: elements.length,
                         shapeTypes: shapeTypes
                     }, null, 2)
@@ -576,6 +601,7 @@ GetPageContentTool.prototype.execute = async function (args, context) {
                         height: resolvedHeight
                     },
                     backgroundColor: resolvedBg,
+                    note: pageNoteOf(targetPage),
                     shapeCount: elements.length,
                     elements: elements
                 }, null, 2)
@@ -1029,7 +1055,7 @@ function ListPagesTool() {
     BaseTool.call(
         this,
         "list_pages",
-        "Lists all pages in the active Pencil document, returning page IDs, titles, dimensions, indices, and active state.",
+        "Lists all pages in the active Pencil document, returning page IDs, titles, dimensions, indices, active state, hierarchy and page notes (HTML, null when a page has none).",
         {
             documentPath: z.string().optional().describe("Optional path to target Pencil document (.ep or .epgz). If omitted, inspects the currently open document.")
         }
@@ -1108,7 +1134,8 @@ ListPagesTool.prototype.execute = async function (args, context) {
             shapeCount: countShapesInPage(page),
             backgroundPageId: page.backgroundPageId || null,
             backgroundColor: bgColStr,
-            parentPageId: page.parentPageId || null
+            parentPageId: page.parentPageId || null,
+            note: pageNoteOf(page)
         });
     }
 
@@ -1144,6 +1171,7 @@ function CreatePageTool() {
             backgroundPageId: z.string().optional().describe("UUID of an existing page to use as master background template."),
             parentPageId: z.string().optional().describe("UUID of an existing parent page to nest this page under in document hierarchy."),
             copyBackgroundLinks: z.boolean().optional().describe("Whether the links of the background page are also clickable on this page, in the in-app prototype preview and the Clickable Prototype export (the Page Properties 'Copy background links' option). Requires a background page."),
+            note: z.string().optional().describe(PAGE_NOTE_DESCRIPTION),
             switchActive: z.boolean().optional().default(true).describe("Whether to immediately switch canvas focus to this newly created page (default: true).")
         }
     );
@@ -1151,6 +1179,8 @@ function CreatePageTool() {
 CreatePageTool.prototype = new BaseTool();
 
 CreatePageTool.prototype.execute = async function (args, context) {
+    if (args.note) validatePageNote(args.note);
+
     var appPane = getAppPane();
     var controller = getControllerInstance(appPane);
 
@@ -1221,7 +1251,7 @@ CreatePageTool.prototype.execute = async function (args, context) {
         height: resolvedHeight,
         backgroundPageId: backgroundPageId,
         backgroundColor: backgroundColor,
-        note: "",
+        note: args.note ? RichText.fromString(args.note) : "",
         parentPageId: parentPageId,
         copyBackgroundLinks: args.copyBackgroundLinks === true,
         activateAfterCreate: false
@@ -1285,6 +1315,7 @@ CreatePageTool.prototype.execute = async function (args, context) {
                         height: page.height,
                         backgroundPageId: page.backgroundPageId || null,
                         copyBackgroundLinks: page.copyBackgroundLinks || false,
+                        note: pageNoteOf(page),
                         isCurrent: isCurrent
                     }
                 }, null, 2)
@@ -1301,7 +1332,7 @@ function UpdatePageTool() {
     BaseTool.call(
         this,
         "update_page",
-        "Updates an existing page's properties in the active Pencil document, including title, dimensions (resizing canvas), background styling, or hierarchy.",
+        "Updates an existing page's properties in the active Pencil document, including title, dimensions (resizing canvas), background styling, hierarchy, or page note.",
         {
             pageId: z.string().optional().describe("The unique UUID of the page to update. Defaults to active page if neither pageId nor pageIndex is provided."),
             pageIndex: z.number().int().optional().describe("0-based index of the page in the document."),
@@ -1312,7 +1343,8 @@ function UpdatePageTool() {
             background: z.string().optional().describe("New canvas background color (hex, rgb) or 'transparent'."),
             backgroundPageId: z.string().optional().describe("UUID of master background page to link (or empty string/null to detach)."),
             parentPageId: z.string().optional().describe("UUID of parent page to nest under (or empty string/null to unparent)."),
-            copyBackgroundLinks: z.boolean().optional().describe("Whether the links of the background page are also clickable on this page, in the in-app prototype preview and the Clickable Prototype export (the Page Properties 'Copy background links' option). Requires a background page; detaching the background page turns it off.")
+            copyBackgroundLinks: z.boolean().optional().describe("Whether the links of the background page are also clickable on this page, in the in-app prototype preview and the Clickable Prototype export (the Page Properties 'Copy background links' option). Requires a background page; detaching the background page turns it off."),
+            note: z.string().optional().describe(PAGE_NOTE_DESCRIPTION + " An empty string clears the note.")
         }
     );
 }
@@ -1397,6 +1429,8 @@ UpdatePageTool.prototype.execute = async function (args, context) {
         }
     }
 
+    if (args.note !== undefined) validatePageNote(args.note);
+
     if (controller && typeof controller.updatePageProperties === "function") {
         controller.updatePageProperties(targetPage, {
             name: newTitle,
@@ -1419,6 +1453,8 @@ UpdatePageTool.prototype.execute = async function (args, context) {
             targetPage.canvas.setSize(newWidth, newHeight);
         }
     }
+
+    if (args.note !== undefined) controller.updatePageNote(targetPage, args.note);
 
     if (appPane && appPane.pageListView && typeof appPane.pageListView.renderPages === "function") {
         appPane.pageListView.renderPages();
@@ -1448,6 +1484,7 @@ UpdatePageTool.prototype.execute = async function (args, context) {
                         backgroundPageId: targetPage.backgroundPageId || null,
                         copyBackgroundLinks: targetPage.copyBackgroundLinks || false,
                         parentPageId: targetPage.parentPageId || null,
+                        note: pageNoteOf(targetPage),
                         isCurrent: Boolean(controller && controller.activePage && (controller.activePage === targetPage || controller.activePage.id === targetPage.id))
                     }
                 }, null, 2)

@@ -175,13 +175,14 @@ When dynamically adding, mutating, or deleting shapes on an existing canvas usin
 
 When managing multi-screen flows, wireframes, or multi-page documents:
 1. **Querying Existing Pages:**
-   - Use `list_pages` to inspect all pages in the active document (`id`, `title`, `index`, `width`, `height`, `isCurrent`, `shapeCount`).
+   - Use `list_pages` to inspect all pages in the active document (`id`, `title`, `index`, `width`, `height`, `isCurrent`, `shapeCount`, `parentPageId`, `note`). A page `note` often holds the screen's requirements or annotations; read it before redesigning a page.
 2. **Creating New Screens / Pages:**
    - Use `create_page` with `title` (e.g. `create_page(title: "Wireframe - Profile")`, optional `width`, `height`, `background`, `switchActive: true`).
    - Use `create_page` directly to add pages to the active document without creating detached document tabs.
 3. **Resizing and Styling Pages:**
    - Use `update_page` to adjust canvas dimensions (`width`, `height`), update background color (`background: "#f8fafc"` or `"transparent"`), attach master background pages (`backgroundPageId`), or rename the page (`title: "New Title"`).
    - Page order: keep screens in flow order (for example Login, Dashboard, Settings), because the page list and the HTML export follow it. Use `reorder_pages(pageIds: [...])` with every page under one parent, or every top-level page, in the new order; siblings share the same `parentPageId` in `list_pages`. To move a page under another parent, use `update_page(parentPageId: ...)` and then `reorder_pages` on its new siblings if needed.
+   - Page notes: when the user asks for page notes, or for screen descriptions that should not appear on the canvas, write them with `update_page(note: ...)` or `create_page(note: ...)`. The note shows in the desktop "Edit Page Note..." dialog and under the page in the HTML export. It is an HTML fragment that must be well-formed XHTML: escape `&` as `&amp;` and `<` as `&lt;`, and close every tag (`<br/>`, `<p>...</p>`, `<ul><li>...</li></ul>`). `note: ""` clears it. `update_page` replaces the whole note, so to add to it, read the current `note` from `list_pages` first.
 4. **Switching & Deleting Pages:**
    - Use `switch_page(pageId: "...")` or `switch_page(pageIndex: 1)` to shift canvas and desktop UI focus.
    - Use `delete_page(pageId: "...")` to clean up temporary or obsolete pages (a document must always retain at least one page).
